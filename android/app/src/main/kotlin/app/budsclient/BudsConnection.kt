@@ -43,7 +43,6 @@ class BudsConnection(private val adapter: BluetoothAdapter, private val device: 
      * No SDP refresh: it races with connect() on some phones.
      */
     private suspend fun connect(): BluetoothSocket? = withContext(Dispatchers.IO) {
-        adapter.cancelDiscovery()
         val advertised = device.uuids?.map { it.uuid }.orEmpty()
         val candidates = (listOf(spec.serviceUuid) + listOf(Uuids.SppNew, Uuids.SppStandard, Uuids.SppLegacy).filter { it in advertised }).distinct()
         val log = StringBuilder()
