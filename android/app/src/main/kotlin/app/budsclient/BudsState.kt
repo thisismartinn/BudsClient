@@ -25,6 +25,7 @@ data class BudsState(
     val batteryCase: Int? = null,
     val placementL: Placement = Placement.Disconnected,
     val placementR: Placement = Placement.Disconnected,
+    val chargingCase: Boolean = false,
     val noiseControl: NoiseControlMode? = null,
     /** Full settings snapshot from the earbuds; null until the first extended status arrives. */
     val ext: ExtendedStatusFull? = null,

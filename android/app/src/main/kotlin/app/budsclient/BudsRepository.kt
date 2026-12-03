@@ -198,7 +198,7 @@ object BudsRepository {
             when (msg.id) {
                 MsgId.STATUS_UPDATED -> StatusUpdate.decode(msg, spec).let { s ->
                     _state.update { it.copy(batteryL = s.batteryL, batteryR = s.batteryR, batteryCase = s.batteryCase.takeIf { c -> c > 0 } ?: it.batteryCase,
-                        placementL = s.placementL, placementR = s.placementR) }
+                        placementL = s.placementL, placementR = s.placementR, chargingCase = s.chargingCase) }
                 }
                 MsgId.EXTENDED_STATUS_UPDATED -> {
                     val e = ExtendedStatusFull.decode(msg, spec)
@@ -210,7 +210,7 @@ object BudsRepository {
                     }
                     _state.update { it.copy(ext = e, batteryL = e.batteryL, batteryR = e.batteryR,
                         batteryCase = e.batteryCase.takeIf { c -> c > 0 } ?: it.batteryCase,
-                        placementL = e.placementL, placementR = e.placementR, noiseControl = nc) }
+                        placementL = e.placementL, placementR = e.placementR, chargingCase = e.isCaseCharging, noiseControl = nc) }
                     // Like the original: answer every extended status (sent on case open/close, wearing changes…) with
                     // MANAGER_INFO. Without it the earbuds stop reporting changes made on the earbuds themselves.
                     send(ManagerInfo.message(Build.VERSION.SDK_INT))

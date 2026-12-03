@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import app.budsclient.BudsState
 import app.budsclient.Link
 import app.budsclient.protocol.EqPreset
+import androidx.compose.material.icons.rounded.Bolt
 import app.budsclient.protocol.Model
 import app.budsclient.protocol.Placement
 import app.budsclient.protocol.NoiseControlMode
@@ -89,7 +90,9 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (diagnostics.startsWith("Ignored")) DiagPanel(diagnostics)
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
-                    Battery("L", state.batteryL); state.batteryCase?.takeIf { it > 0 }?.let { Battery("Case", it) }; Battery("R", state.batteryR)
+                    Battery("L", state.batteryL, state.placementL == Placement.Charging)
+                    state.batteryCase?.takeIf { it > 0 }?.let { Battery("Case", it, state.chargingCase) }
+                    Battery("R", state.batteryR, state.placementR == Placement.Charging)
                 }
                 NoiseCard(state.noiseControl, enabled = true, onSelect = onNoiseControl, onOpen = { onOpen("noise") })
                 val eq = eqOf(state)
@@ -125,7 +128,8 @@ private fun wearLine(l: Placement, r: Placement): String? {
 
 private fun statusLine(s: BudsState) = when {
     s.message != null -> s.message
-    s.link == Link.Connected -> wearLine(s.placementL, s.placementR)?.let { "Connected · $it" } ?: "Connected"
+    s.link == Link.Connected -> listOfNotNull("Connected", wearLine(s.placementL, s.placementR),
+        "Charging".takeIf { s.placementL == Placement.Charging || s.placementR == Placement.Charging || s.chargingCase }).joinToString(" · ")
     s.link == Link.Connecting -> "Connecting…"
     else -> "Disconnected"
 }
@@ -153,11 +157,22 @@ private fun statusLine(s: BudsState) = when {
     }
 }
 
-@Composable private fun Battery(label: String, percent: Int?) {
-    Column(Modifier.width(72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+@Composable private fun Battery(label: String, percent: Int?, charging: Boolean = false) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         val low = percent != null && percent <= 15
-        Box(Modifier.fillMaxWidth().height(2.dp).background(if (low) androidx.compose.ui.graphics.Color(0xFFF5A524) else MaterialTheme.colorScheme.onBackground))
-        Text("$label ${percent?.let { "$it%" } ?: "–"}", Modifier.padding(top = 6.dp), fontSize = 14.sp)
+        val fill = when { charging -> androidx.compose.ui.graphics.Color(0xFF34C759); low -> androidx.compose.ui.graphics.Color(0xFFF5A524); else -> cs.onBackground }
+        val frac by animateFloatAsState(((percent ?: 0) / 100f).coerceIn(0f, 1f), tween(500), label = "bat")
+        Box(Modifier.fillMaxWidth().height(16.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(cs.onBackground.copy(alpha = 0.18f))) {
+                Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(fill))
+            }
+            // The bolt sits on the bar; a ring in the page colour cuts it out so it reads on any fill.
+            if (charging) Box(Modifier.size(14.dp).clip(CircleShape).background(cs.background), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Bolt, "Charging", Modifier.size(12.dp), tint = fill)
+            }
+        }
+        Text("$label ${percent?.let { "$it%" } ?: "–"}", Modifier.padding(top = 2.dp), fontSize = 14.sp)
     }
 }
 
