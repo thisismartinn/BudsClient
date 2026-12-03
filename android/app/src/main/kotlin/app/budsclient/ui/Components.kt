@@ -22,7 +22,7 @@ fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 fun SectionLabel(text: String) {
-    Text(text.uppercase(), Modifier.padding(start = 4.dp, top = 18.dp, bottom = 6.dp), fontSize = 11.sp, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text.uppercase(), Modifier.padding(start = 4.dp, top = 18.dp, bottom = 6.dp), fontSize = 11.sp, letterSpacing = 0.6.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
