@@ -15,12 +15,22 @@ android {
         versionName = "0.1.0"
         resourceConfigurations += "en"   // keep the APK small until translations are ported
     }
+    // Release key comes from the environment (CI secrets); without it the build falls back to the debug key.
+    val releaseKeystore = System.getenv("BUDS_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (releaseKeystore != null) create("release") {
+            storeFile = releaseKeystore
+            storePassword = System.getenv("BUDS_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("BUDS_KEY_ALIAS")
+            keyPassword = System.getenv("BUDS_KEY_PASSWORD") ?: System.getenv("BUDS_KEYSTORE_PASSWORD")
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug") // placeholder until a release key exists
+            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
         }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
