@@ -131,12 +131,29 @@ object BudsRepository {
         try {
             Rename.parseCharLimit(msg)?.let { l -> _rename.update { it.copy(limit = l) } }
             Rename.parseCurrentName(msg)?.let { n -> _rename.update { it.copy(current = n) } }
-            if (Rename.isAck(msg)) _rename.update { it.copy(done = true) }
+            if (Rename.isAck(msg)) pendingName?.let { n ->
+                // Android keeps showing the cached Bluetooth name until it re-reads it, so remember the rename.
+                val old = prefs?.getString("renamedFrom", null) ?: _state.value.deviceName // keep the original system name across repeated renames
+                prefs?.edit()?.putString("renamedFrom", old)?.putString("renamedTo", n)?.apply()
+                _state.update { it.copy(deviceName = n) }
+                _rename.update { it.copy(done = true, current = n) }
+                pendingName = null
+            }
         } catch (e: Exception) { _diag.value = "Ignored alt ${msg.id}: ${e.message}" }
     }
     fun enterRename() { _rename.value = RenameState(); altMode.value = true }
     fun leaveRename() { altMode.value = false }
+    @Volatile private var pendingName: String? = null
+    /** The name to show: the cached system name, unless the earbuds were renamed here and Android hasn't caught up. */
+    private fun displayName(system: String): String {
+        val from = prefs?.getString("renamedFrom", null); val to = prefs?.getString("renamedTo", null)
+        if (to == null) return system
+        if (system == to || system != from) { prefs?.edit()?.remove("renamedFrom")?.remove("renamedTo")?.apply(); return system }
+        return to
+    }
+
     fun rename(name: String) {
+        pendingName = name
         _rename.update { it.copy(done = false) }
         altSender?.invoke(Rename.renameMessage(name, System.currentTimeMillis() / 1000))
     }
@@ -145,7 +162,7 @@ object BudsRepository {
         if (link != Link.Connected) managerInfoSent = false
         _state.update {
             if (link == Link.Idle || link == Link.Connecting && spec == null) it.copy(link = link, message = message, finding = false, fitTestRunning = false)
-            else BudsState(link = link, model = spec?.model, spec = spec, deviceName = name, message = message)
+            else BudsState(link = link, model = spec?.model, spec = spec, deviceName = displayName(name), message = message)
         }
     }
 
