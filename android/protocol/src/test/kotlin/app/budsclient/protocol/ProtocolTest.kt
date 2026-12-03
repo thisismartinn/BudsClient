@@ -9,7 +9,7 @@ class ProtocolTest {
     @Test fun crcCheckValue() = assertEquals(0x31C3, Crc16.compute("123456789".toByteArray()))
 
     @Test fun generatedTables() {
-        assertEquals(250, MsgId.entries.size)
+        assertEquals(256, MsgId.entries.size)
         assertEquals(MsgId.EXTENDED_STATUS_UPDATED, MsgId.from(97))
         assertEquals(13, DeviceSpecs.all.size)
         assertTrue(modern.supports(Feature.Anc))

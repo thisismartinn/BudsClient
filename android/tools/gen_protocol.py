@@ -13,7 +13,7 @@ def enum_body(text, name):
 def members(body):
     res = []
     for line in body.splitlines():
-        line = re.sub(r"\[[^\]]*\]\s*", "", line.split("//")[0]).strip()  # drop attrs/comments
+        line = re.sub(r"\[[^\]]*\]\s*", "", re.sub(r"/\*.*?\*/", "", line).split("//")[0]).strip()  # drop attrs/comments
         m = re.match(r"(\w+)\s*=\s*(0x[0-9A-Fa-f]+|\d+)\s*,?$", line)
         if m: res.append((m.group(1), int(m.group(2), 0)))
     return res

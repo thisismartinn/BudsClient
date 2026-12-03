@@ -20,8 +20,10 @@ def ellipse(cx, cy, rx, ry, rot):
 body = ellipse(52, 50, 16, 21, -28)
 tip_outer = ellipse(63, 67, 9, 11, -35)
 tip = tip_outer.difference(body.buffer(GAP))
+# Inner (shaded) layer of the tip; smaller than the outer layer so the bright rim reads clearly.
+INNER = ellipse(60.9, 65.1, 7.0, 8.6, -35)
 # Inner line of the layered silicone tip, as in the illustration.
-tip_line = tip.intersection(ellipse(61.4, 65.6, 7.6, 9.4, -35).boundary.buffer(0.6))
+tip_line = tip.intersection(INNER.boundary.buffer(0.6))
 # Details, placed as in the illustration: a small slanted window near the top, a sensor dot lower left of centre.
 window = ellipse(48.4, 33.9, 2.3, 1.05, -18)
 sensor = Point(49.6, 57.4).buffer(1.7, resolution=24)
@@ -46,7 +48,10 @@ def path(fill, geom, evenodd=False):
     return f'    <path android:fillColor="{fill}"{fr}\n        android:pathData="{d(geom)}" />\n'
 
 fg = HEAD.format(note="Coloured foreground: white bud on the #FF9E00 background layer.")
-fg += path("#ECE6DE", tip)  # tip a step darker than the body, so it reads as sitting behind it
+# Outer layer of the tip stays white; the inner layer (between the line and the body) is a shade darker for depth.
+inner_tip = tip.intersection(INNER)
+fg += path("#FFFFFF", tip)
+fg += path("#ECE6DE", inner_tip)
 fg += path("#FF9E00", tip_line)
 fg += path("#FFFFFF", body)
 fg += path("#E8C08A", window)
