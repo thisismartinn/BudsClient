@@ -23,6 +23,10 @@ struct BudsWidget: Widget {
         }
         .configurationDisplayName("Galaxy Buds")
         .description("Left, right and case battery from the last reading.")
+        #if os(iOS)
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+        #else
+        .supportedFamilies([.systemSmall, .systemMedium])
+        #endif
     }
 }
