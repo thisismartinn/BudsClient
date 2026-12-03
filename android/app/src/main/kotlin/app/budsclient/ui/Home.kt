@@ -9,7 +9,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -58,20 +63,20 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
         if (diagnostics.isNotEmpty() && (state.link != Link.Connected || diagnostics.startsWith("Ignored")))
             DiagPanel(diagnostics)
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
-            Battery("L", state.batteryL); Battery("R", state.batteryR); Battery("Case", state.batteryCase)
+            Battery("L", state.batteryL); Battery("Case", state.batteryCase); Battery("R", state.batteryR)
         }
         NoiseCard(state.noiseControl, enabled = state.link == Link.Connected, onSelect = onNoiseControl, onOpen = { onOpen("noise") })
         val eq = eqOf(state)
         val e = state.ext
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile("Equalizer", eq?.let { (on, p) -> if (on) EqPreset.entries.first { it.id == p }.label else "Off" } ?: "–", Modifier.weight(1f)) { onOpen("eq") }
-            Tile("Touch controls", e?.let { if (it.touchpadLock) "Blocked" else "${it.touchpadOptionL.label} · ${it.touchpadOptionR.label}" } ?: "–", Modifier.weight(1f)) { onOpen("touch") }
+            Tile(Icons.Rounded.GraphicEq, "Equalizer", eq?.let { (on, p) -> if (on) EqPreset.entries.first { it.id == p }.label else "Off" } ?: "–", Modifier.weight(1f)) { onOpen("eq") }
+            Tile(Icons.Rounded.TouchApp, "Touch controls", e?.let { if (it.touchpadLock) "Blocked" else "${it.touchpadOptionL.label} · ${it.touchpadOptionR.label}" } ?: "–", Modifier.weight(1f)) { onOpen("touch") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile("Find my earbuds", if (state.finding) "Beeping…" else "Make them beep", Modifier.weight(1f)) { onOpen("find") }
-            Tile("Advanced", "Calls, connection", Modifier.weight(1f)) { onOpen("advanced") }
+            Tile(Icons.Rounded.MyLocation, "Find my earbuds", if (state.finding) "Beeping…" else "Make them beep", Modifier.weight(1f)) { onOpen("find") }
+            Tile(Icons.Rounded.Tune, "Advanced", "Calls, connection", Modifier.weight(1f)) { onOpen("advanced") }
         }
-        Tile("About earbuds", "Firmware, fit test, reset", Modifier.fillMaxWidth()) { onOpen("system") }
+        Tile(Icons.Outlined.Info, "About earbuds", "Firmware, fit test, reset", Modifier.fillMaxWidth()) { onOpen("system") }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -116,14 +121,16 @@ private fun statusLine(s: BudsState) = when {
     Column(Modifier.width(88.dp).clickable(enabled = enabled, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(54.dp).clip(CircleShape).then(if (selected) Modifier.background(cs.primary) else Modifier.border(1.dp, cs.outlineVariant, CircleShape)),
             contentAlignment = Alignment.Center) {
-            Text(mode.glyph, fontSize = 20.sp, color = if (selected) cs.onPrimary else cs.onSurface.copy(alpha = if (enabled) 1f else .4f))
+            Icon(mode.icon, null, Modifier.size(24.dp), tint = if (selected) cs.onPrimary else cs.onSurface.copy(alpha = if (enabled) 1f else .4f))
         }
         Text(mode.label, Modifier.padding(top = 6.dp), fontSize = 11.sp, textAlign = TextAlign.Center, color = if (selected) cs.onSurface else cs.onSurfaceVariant)
     }
 }
 
-@Composable private fun Tile(title: String, subtitle: String, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick).padding(14.dp).heightIn(min = 84.dp), verticalArrangement = Arrangement.Bottom) {
+@Composable private fun Tile(icon: ImageVector, title: String, subtitle: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick).padding(14.dp)) {
+        Icon(icon, null, Modifier.size(22.dp))
+        Spacer(Modifier.height(18.dp))
         Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
@@ -133,8 +140,9 @@ val NoiseControlMode.label get() = when (this) {
     NoiseControlMode.Off -> "Off"; NoiseControlMode.NoiseReduction -> "Noise cancelling"
     NoiseControlMode.AmbientSound -> "Ambient sound"; NoiseControlMode.Adaptive -> "Adaptive"
 }
-val NoiseControlMode.glyph get() = when (this) {
-    NoiseControlMode.Off -> "⊘"; NoiseControlMode.NoiseReduction -> "◐"; NoiseControlMode.AmbientSound -> "◌"; NoiseControlMode.Adaptive -> "◎"
+val NoiseControlMode.icon get() = when (this) {
+    NoiseControlMode.Off -> Icons.Rounded.Block; NoiseControlMode.NoiseReduction -> Icons.Rounded.HearingDisabled
+    NoiseControlMode.AmbientSound -> Icons.Rounded.Hearing; NoiseControlMode.Adaptive -> Icons.Rounded.AutoAwesome
 }
 
 @Composable private fun DiagPanel(text: String) {

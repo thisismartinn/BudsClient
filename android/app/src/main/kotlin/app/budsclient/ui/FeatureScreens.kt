@@ -164,11 +164,13 @@ val EqPreset.label get() = when (this) {
     EqPreset.Clear -> "Clear"; EqPreset.TrebleBoost -> "Treble boost"
 }
 
-/** (enabled, preset index 0..4) from the extended status, as in EqualizerPageViewModel. */
+const val CUSTOM = 6
+
+/** (enabled, preset index 0..4, or [CUSTOM]) from the extended status, as in EqualizerPageViewModel. */
 fun eqOf(state: BudsState): Pair<Boolean, Int>? {
     val e = state.ext ?: return null
     return if (state.model == Model.Buds) e.equalizerEnabled to (if (e.equalizerMode > 4) e.equalizerMode - 5 else e.equalizerMode)
-    else (e.equalizerMode != 0) to (if (e.equalizerMode in 1..5) e.equalizerMode - 1 else 2)
+    else (e.equalizerMode != 0) to (if (e.equalizerMode in 1..5) e.equalizerMode - 1 else if (e.equalizerMode == R.CUSTOM_EQ_MODE) CUSTOM else 2)
 }
 
 @Composable
@@ -179,6 +181,8 @@ fun EqualizerScreen(state: BudsState, onBack: () -> Unit) = SubScreen("Equalizer
     val spec = state.spec
     fun set(en: Boolean, p: Int) {
         if (spec == null) return
+        if (p == CUSTOM && en) { R.setCustomEq(R.customBands); return }
+        R.customEqOff()
         R.apply(Commands.setEqualizer(spec, en, p)) {
             if (spec.model == Model.Buds) it.copy(equalizerEnabled = en, equalizerMode = p) else it.copy(equalizerMode = if (en) p + 1 else 0)
         }
@@ -187,9 +191,12 @@ fun EqualizerScreen(state: BudsState, onBack: () -> Unit) = SubScreen("Equalizer
         NotConnected(state)
         SettingsCard {
             ToggleRow("Equalizer", checked = enabled, enabled = on) { set(it, preset) }
-            if (enabled) for (p in EqPreset.entries)
-                PickRow(p.label, p.id == preset, on) { set(true, p.id) }
+            if (enabled) {
+                for (p in EqPreset.entries) PickRow(p.label, p.id == preset, on) { set(true, p.id) }
+                if (state.supports(Feature.CustomEqualizer)) PickRow("Custom", preset == CUSTOM, on) { set(true, CUSTOM) }
+            }
         }
+        if (enabled && preset == CUSTOM) CustomEq(on)
         if (e != null && state.supports(Feature.StereoPan)) {
             SectionLabel("Balance")
             SettingsCard {
@@ -207,6 +214,23 @@ fun EqualizerScreen(state: BudsState, onBack: () -> Unit) = SubScreen("Equalizer
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+private val BANDS = listOf("63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
+
+/** Nine bands, −10…+10 dB each. Sent when a slider is released. */
+@Composable
+private fun CustomEq(on: Boolean) {
+    var bands by remember { mutableStateOf(R.customBands) }
+    SectionLabel("Custom")
+    SettingsCard {
+        BANDS.forEachIndexed { i, f ->
+            StepSlider("$f Hz", bands[i], -10..10, on, { if (it > 0) "+$it dB" else "$it dB" }) { v ->
+                bands = bands.copyOf().also { it[i] = v }; R.setCustomEq(bands)
+            }
+        }
+        PickRow("Reset to flat", false, on) { bands = IntArray(9); R.setCustomEq(bands) }
     }
 }
 
@@ -395,7 +419,7 @@ fun AdvancedScreen(state: BudsState, onBack: () -> Unit) = SubScreen("Advanced",
 // ---------------------------------------------------------------- System & device info
 
 @Composable
-fun SystemScreen(state: BudsState, onChangeDevice: () -> Unit, onBack: () -> Unit) = SubScreen("Earbuds", onBack) {
+fun SystemScreen(state: BudsState, onChangeDevice: () -> Unit, onOpen: (String) -> Unit, onBack: () -> Unit) = SubScreen("Earbuds", onBack) {
     LaunchedEffect(state.connected) { if (state.connected) R.requestInfo() }
     DisposableEffect(Unit) { onDispose { if (R.state.value.fitTestRunning) R.startFitTest(false); R.notice(null) } }
     val on = state.connected
@@ -438,8 +462,11 @@ fun SystemScreen(state: BudsState, onChangeDevice: () -> Unit, onBack: () -> Uni
             }
         }
 
+        MessageLog()
+
         SectionLabel("Connection")
         SettingsCard {
+            if (state.supports(Feature.Rename)) ChevronRow("Rename", "Change the name shown in Bluetooth settings", on) { onOpen("rename") }
             ChevronRow("Change earbuds", "Pick another paired device") { onChangeDevice() }
             if (state.supports(Feature.PairingMode))
                 ChevronRow("Pairing mode", "Make the earbuds visible to other devices", on) { R.pairingMode() }
@@ -465,4 +492,20 @@ private fun selfTestFailures(t: SelfTest) = buildList {
     if (!(t.leftAdcSoc && t.leftAdcVCell && t.leftAdcCurrent)) add("left battery sensor")
     if (!(t.rightAdcSoc && t.rightAdcVCell && t.rightAdcCurrent)) add("right battery sensor")
     if (!t.leftHall) add("left hall sensor"); if (!t.rightHall) add("right hall sensor")
+}
+
+@Composable
+private fun MessageLog() {
+    var open by remember { mutableStateOf(false) }
+    SectionLabel("Message log")
+    SettingsCard {
+        ChevronRow(if (open) "Hide" else "Show messages from the earbuds", "Useful when something isn't detected") { open = !open }
+        if (open) {
+            val log by R.messageLog.collectAsState()
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(log.joinToString("\n").ifEmpty { "Nothing received yet" }, Modifier.padding(bottom = 12.dp), fontSize = 11.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }

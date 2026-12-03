@@ -24,7 +24,7 @@ fun SetupScreen(paired: List<Paired>, onPick: (String, Model) -> Unit, onBack: (
     val device = chosen
     if (device == null) {
         SubScreen("Choose your earbuds", onBack) {
-            if (paired.isEmpty()) Row("No paired devices", "Open Bluetooth settings", onOpenSettings)
+            if (paired.isEmpty()) Row("No Galaxy Buds paired", "Open Bluetooth settings", onOpenSettings)
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(paired, key = { it.address }) { p ->
                     Row(p.name, p.guess?.displayName ?: "Tap to choose the model") {

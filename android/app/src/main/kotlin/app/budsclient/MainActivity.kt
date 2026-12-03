@@ -7,6 +7,9 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -59,7 +62,13 @@ class MainActivity : ComponentActivity() {
             val missing = needed.filter { ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED }
             if (missing.isEmpty()) BudsService.start(this@MainActivity) else launcher.launch(missing.toTypedArray())
         }
-        NavHost(nav, startDestination = "home") {
+        NavHost(
+            nav, startDestination = "home",
+            enterTransition = { slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(300)) },
+            exitTransition = { slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(300), targetOffset = { it / 4 }) + fadeOut(tween(300), 0.6f) },
+            popEnterTransition = { slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(300), initialOffset = { it / 4 }) },
+            popExitTransition = { slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(300)) },
+        ) {
             composable("home") {
                 HomeScreen(state, diagnostics, lastCrash, BudsRepository::setNoiseControl, onOpen = { nav.navigate(it) }, onChangeDevice = { nav.navigate("setup") },
                     onAddDevice = { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
@@ -74,7 +83,8 @@ class MainActivity : ComponentActivity() {
             composable("touch") { TouchScreen(state, back) }
             composable("find") { FindScreen(state, back) }
             composable("advanced") { AdvancedScreen(state, back) }
-            composable("system") { SystemScreen(state, onChangeDevice = { nav.navigate("setup") }, onBack = back) }
+            composable("system") { SystemScreen(state, onChangeDevice = { nav.navigate("setup") }, onOpen = { nav.navigate(it) }, onBack = back) }
+            composable("rename") { RenameScreen(back) }
         }
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.graphics.Color
 
 private val Light = lightColorScheme(
@@ -30,7 +31,12 @@ fun BudsTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> 
     CompositionLocalProvider(LocalDensity provides Density(d.density * UI_SCALE, d.fontScale * TEXT_SCALE)) {
         MaterialTheme(colorScheme = scheme) {
             // Default text colour follows the theme (unset, it was black and vanished in dark mode).
-            CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
+            CompositionLocalProvider(
+                LocalContentColor provides scheme.onBackground,
+                // Line height follows the font size (Material's fixed 24sp made wrapped subtitles look double-spaced).
+                LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = 1.3.em),
+                content = content,
+            )
         }
     }
 }

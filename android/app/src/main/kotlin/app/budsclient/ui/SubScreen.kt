@@ -2,7 +2,12 @@ package app.budsclient.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -16,7 +21,8 @@ import androidx.compose.ui.unit.sp
 fun SubScreen(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(16.dp))
-        Text("‹", Modifier.clickable(onClick = onBack).padding(end = 16.dp, bottom = 12.dp), fontSize = 30.sp)
+        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", Modifier.offset(x = (-4).dp).clip(CircleShape).clickable(onClick = onBack).padding(4.dp).size(26.dp))
+        Spacer(Modifier.height(14.dp))
         Text(title, fontSize = 30.sp, fontWeight = FontWeight.Light)
         Spacer(Modifier.height(16.dp))
         content()

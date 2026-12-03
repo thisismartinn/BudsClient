@@ -90,6 +90,56 @@ object BudsRepository {
         if (s.supports(Feature.CradleSerialNumber)) request(MsgId.CRADLE_SERIAL_NUMBER)
     }
 
+    // ---- Custom equalizer. The earbuds forget the band table on power-off, so it is saved here and re-sent
+    // once per connection, like the original client.
+    var prefs: android.content.SharedPreferences? = null
+    const val CUSTOM_EQ_MODE = 7 // preset index 6 + 1
+    val customBands: IntArray get() = prefs?.getString("customEq", null)?.split(',')?.mapNotNull { it.toIntOrNull() }
+        ?.takeIf { it.size == 9 }?.toIntArray() ?: IntArray(9)
+    private val customEqOn get() = prefs?.getBoolean("customEqOn", false) == true
+
+    fun setCustomEq(bands: IntArray) {
+        val spec = _state.value.spec ?: return
+        prefs?.edit()?.putString("customEq", bands.joinToString(","))?.putBoolean("customEqOn", true)?.apply()
+        send(Commands.setCustomEqualizer(bands))
+        apply(Commands.setEqualizer(spec, true, 6)) { it.copy(equalizerMode = CUSTOM_EQ_MODE) }
+    }
+    fun customEqOff() { prefs?.edit()?.putBoolean("customEqOn", false)?.apply() }
+
+    private fun reapplyCustomEq(spec: DeviceSpec, e: ExtendedStatusFull) {
+        if (spec.supports(Feature.CustomEqualizer, e.revision) && customEqOn) {
+            send(Commands.setCustomEqualizer(customBands))
+            send(Commands.setEqualizer(spec, true, 6))
+        }
+    }
+
+    // ---- Rename (alternative channel)
+    data class RenameState(val connected: Boolean = false, val limit: Int? = null, val current: String? = null,
+                           val error: String? = null, val done: Boolean = false)
+    /** While true the connection uses the rename channel instead of the normal one. */
+    val altMode = MutableStateFlow(false)
+    private val _rename = MutableStateFlow(RenameState())
+    val rename: StateFlow<RenameState> = _rename
+    @Volatile var altSender: ((SppMessage) -> Unit)? = null
+
+    fun onAlt(connected: Boolean, error: String? = null) {
+        _rename.update { it.copy(connected = connected, error = error) }
+        if (connected) Rename.requests.forEach { m -> altSender?.invoke(m) }
+    }
+    fun onAltMessage(msg: SppMessage) {
+        try {
+            Rename.parseCharLimit(msg)?.let { l -> _rename.update { it.copy(limit = l) } }
+            Rename.parseCurrentName(msg)?.let { n -> _rename.update { it.copy(current = n) } }
+            if (Rename.isAck(msg)) _rename.update { it.copy(done = true) }
+        } catch (e: Exception) { _diag.value = "Ignored alt ${msg.id}: ${e.message}" }
+    }
+    fun enterRename() { _rename.value = RenameState(); altMode.value = true }
+    fun leaveRename() { altMode.value = false }
+    fun rename(name: String) {
+        _rename.update { it.copy(done = false) }
+        altSender?.invoke(Rename.renameMessage(name, System.currentTimeMillis() / 1000))
+    }
+
     fun onLink(link: Link, name: String = "", spec: DeviceSpec? = null, message: String? = null) {
         if (link != Link.Connected) managerInfoSent = false
         _state.update {
@@ -100,7 +150,14 @@ object BudsRepository {
 
     private fun info(f: (DeviceInfo) -> DeviceInfo) = _state.update { it.copy(info = f(it.info)) }
 
+    private val _log = MutableStateFlow<List<String>>(emptyList())
+    /** Last received messages (id + payload), shown in About ▸ Message log to debug what the earbuds report. */
+    val messageLog: StateFlow<List<String>> = _log
+    private val timeFmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT)
+
     fun onMessage(msg: SppMessage, spec: DeviceSpec) {
+        val hex = msg.payload.take(24).joinToString(" ") { "%02X".format(it) } + if (msg.payload.size > 24) " …" else ""
+        _log.update { (listOf("${timeFmt.format(java.util.Date())}  ${msg.id}  $hex") + it).take(60) }
         try {
             when (msg.id) {
                 MsgId.STATUS_UPDATED -> StatusUpdate.decode(msg, spec).let { s ->
@@ -118,7 +175,11 @@ object BudsRepository {
                     _state.update { it.copy(ext = e, batteryL = e.batteryL, batteryR = e.batteryR,
                         batteryCase = e.batteryCase.takeIf { c -> c > 0 } ?: it.batteryCase,
                         placementL = e.placementL, placementR = e.placementR, noiseControl = nc) }
-                    if (!managerInfoSent) { managerInfoSent = true; send(ManagerInfo.message(Build.VERSION.SDK_INT)) }
+                    // Like the original: answer every extended status (sent on case open/close, wearing changes…) with
+                    // MANAGER_INFO. Without it the earbuds stop reporting changes made on the earbuds themselves.
+                    send(ManagerInfo.message(Build.VERSION.SDK_INT))
+                    if (spec.supports(Feature.DebugSku, e.revision) && _state.value.info.sku == null) request(MsgId.DEBUG_SKU)
+                    if (!managerInfoSent) { managerInfoSent = true; reapplyCustomEq(spec, e) }
                 }
                 MsgId.NOISE_CONTROLS_UPDATE -> {
                     val m = NoiseControlUpdate.decode(msg).mode

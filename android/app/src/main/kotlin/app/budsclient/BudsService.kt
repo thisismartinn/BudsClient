@@ -52,7 +52,8 @@ class BudsService : Service() {
         val adapter = getSystemService(BluetoothManager::class.java).adapter
         if (adapter == null || !adapter.isEnabled) { BudsRepository.onLink(Link.Idle, message = "Turn Bluetooth on"); return }
         val bonded = adapter.bondedDevices.toList()
-        BudsRepository.setPaired(bonded.map { BudsRepository.Paired(it.name ?: it.address, it.address, guessSpec(it)?.model) }, needsSetup = false)
+        // Only Galaxy Buds are offered; other paired devices (cars, watches, speakers) are hidden.
+        BudsRepository.setPaired(bonded.mapNotNull { d -> guessSpec(d)?.let { BudsRepository.Paired(d.name ?: d.address, d.address, it.model) } }, needsSetup = false)
 
         val prefs = getSharedPreferences("buds", MODE_PRIVATE)
         val saved = prefs.getString("address", null)?.let { a -> bonded.firstOrNull { it.address == a } }
@@ -61,8 +62,8 @@ class BudsService : Service() {
         else bonded.firstNotNullOfOrNull { d -> guessSpec(d)?.let { d to it } }
 
         if (target == null) {
-            val msg = if (bonded.isEmpty()) "Pair your Galaxy Buds in Android settings first" else "Choose your earbuds"
-            BudsRepository.setPaired(BudsRepository.paired.value, needsSetup = bonded.isNotEmpty())
+            val msg = if (BudsRepository.paired.value.isEmpty()) "Pair your Galaxy Buds in Android settings first" else "Choose your earbuds"
+            BudsRepository.setPaired(BudsRepository.paired.value, needsSetup = BudsRepository.paired.value.isNotEmpty())
             BudsRepository.onLink(Link.Idle, message = msg); return
         }
         prefs.edit().putString("address", target.first.address).putString("model", target.second.model.name).apply()
