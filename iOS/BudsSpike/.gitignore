@@ -1,7 +1,0 @@
-*.xcodeproj/
-Info.plist
-Widget/Info.plist
-*.entitlements
-Widget/*.entitlements
-.DS_Store
-xcuserdata/

@@ -1,0 +1,52 @@
+name: BudsClient
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+targets:
+  BudsClient:
+    type: application
+    platform: iOS
+    sources: [iOS/App, Shared, Assets.xcassets]
+    dependencies:
+      - target: BudsClientWidget
+        embed: true
+    entitlements:
+      path: iOS/BudsClient.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.example.budsclient.shared
+    info:
+      path: iOS/Info.plist
+      properties:
+        CFBundleDisplayName: Buds
+        UILaunchScreen: {}
+        NSBluetoothAlwaysUsageDescription: Buds Client listens for your Galaxy Buds to show their battery and case status.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.budsclient
+        GENERATE_INFOPLIST_FILE: NO
+
+  BudsClientWidget:
+    type: app-extension
+    platform: iOS
+    sources: [iOS/Widget, Shared, Assets.xcassets]
+    entitlements:
+      path: iOS/Widget/BudsClientWidget.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.example.budsclient.shared
+    info:
+      path: iOS/Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Buds Widget
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.budsclient.widget
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
