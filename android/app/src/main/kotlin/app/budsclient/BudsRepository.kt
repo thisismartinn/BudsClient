@@ -19,6 +19,10 @@ object BudsRepository {
     /** Plain-text log of the last connection attempts, shown under the status line so failures can be reported. */
     val diagnostics: StateFlow<String> = _diag
     fun setDiagnostics(text: String) { _diag.value = text }
+    private val _crash = MutableStateFlow("")
+    /** Stack trace of the previous crash, if any. Kept separate so connection logs don't overwrite it. */
+    val lastCrash: StateFlow<String> = _crash
+    fun setLastCrash(text: String) { _crash.value = text }
 
     private val _needsSetup = MutableStateFlow(false)
     /** True when no earbuds could be recognised automatically and the user has to pick them. */
@@ -64,8 +68,9 @@ object BudsRepository {
                 }
                 else -> Unit
             }
-        } catch (e: InvalidPacketException) {
-            // A malformed message must never take the connection down; drop it.
+        } catch (e: Exception) {
+            // A malformed or unexpected message must never take the connection (or the app) down; drop it.
+            _diag.value = "Ignored ${msg.id}: ${e.javaClass.simpleName}: ${e.message}"
         }
     }
 }

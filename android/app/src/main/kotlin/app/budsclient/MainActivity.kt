@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
         val state by BudsRepository.state.collectAsStateWithLifecycle()
         val nav = rememberNavController()
         val diagnostics by BudsRepository.diagnostics.collectAsStateWithLifecycle()
+        val lastCrash by BudsRepository.lastCrash.collectAsStateWithLifecycle()
         val paired by BudsRepository.paired.collectAsStateWithLifecycle()
         val needsSetup by BudsRepository.needsSetup.collectAsStateWithLifecycle()
         LaunchedEffect(needsSetup) { if (needsSetup) nav.navigate("setup") { launchSingleTop = true } }
@@ -58,7 +59,7 @@ class MainActivity : ComponentActivity() {
         }
         NavHost(nav, startDestination = "home") {
             composable("home") {
-                HomeScreen(state, diagnostics, BudsRepository::setNoiseControl, onOpenNoise = { nav.navigate("noise") }, onChangeDevice = { nav.navigate("setup") },
+                HomeScreen(state, diagnostics, lastCrash, BudsRepository::setNoiseControl, onOpenNoise = { nav.navigate("noise") }, onChangeDevice = { nav.navigate("setup") },
                     onAddDevice = { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
             }
             composable("setup") {

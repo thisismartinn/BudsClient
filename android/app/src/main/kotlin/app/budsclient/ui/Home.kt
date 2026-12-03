@@ -33,7 +33,7 @@ private fun drawableFor(ctx: android.content.Context, model: Model?, side: Strin
 }
 
 @Composable
-fun HomeScreen(state: BudsState, diagnostics: String, onNoiseControl: (NoiseControlMode) -> Unit, onOpenNoise: () -> Unit, onChangeDevice: () -> Unit, onAddDevice: () -> Unit) {
+fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoiseControl: (NoiseControlMode) -> Unit, onOpenNoise: () -> Unit, onChangeDevice: () -> Unit, onAddDevice: () -> Unit) {
     val ctx = LocalContext.current
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding(),
@@ -53,11 +53,9 @@ fun HomeScreen(state: BudsState, diagnostics: String, onNoiseControl: (NoiseCont
         }
         Text(state.deviceName.ifEmpty { "Galaxy Buds" }, Modifier.fillMaxWidth().padding(top = 8.dp), fontSize = 24.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center)
         Text(statusLine(state), Modifier.fillMaxWidth(), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        if (state.link != Link.Connected && diagnostics.isNotEmpty())
-            androidx.compose.foundation.text.selection.SelectionContainer {
-                Text(diagnostics, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(10.dp),
-                    fontSize = 10.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        if (lastCrash.isNotEmpty()) DiagPanel("The app crashed last time. Please send this:\n$lastCrash")
+        if (diagnostics.isNotEmpty() && (state.link != Link.Connected || diagnostics.startsWith("Ignored")))
+            DiagPanel(diagnostics)
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
             Battery("L", state.batteryL); Battery("R", state.batteryR); Battery("Case", state.batteryCase)
         }
@@ -131,4 +129,11 @@ val NoiseControlMode.label get() = when (this) {
 }
 val NoiseControlMode.glyph get() = when (this) {
     NoiseControlMode.Off -> "⊘"; NoiseControlMode.NoiseReduction -> "◐"; NoiseControlMode.AmbientSound -> "◌"; NoiseControlMode.Adaptive -> "◎"
+}
+
+@Composable private fun DiagPanel(text: String) {
+    androidx.compose.foundation.text.selection.SelectionContainer {
+        Text(text, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(10.dp),
+            fontSize = 10.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }

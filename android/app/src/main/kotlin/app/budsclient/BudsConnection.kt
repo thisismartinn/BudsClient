@@ -20,16 +20,17 @@ class BudsConnection(private val adapter: BluetoothAdapter, private val device: 
         var backoff = 1_000L
         while (isActive) {
             BudsRepository.onLink(Link.Connecting, message = null)
-            val result = connect()
-            val socket = result.getOrNull()
+            val socket = connect()
             if (socket == null) {
-                val reason = result.exceptionOrNull()?.message?.take(80).orEmpty()
-                BudsRepository.onLink(Link.Idle, message = "Can't reach ${device.name ?: spec.baseName}. $HINT${if (reason.isNotEmpty()) " ($reason)" else ""}")
+                BudsRepository.onLink(Link.Idle, message = "Can't reach ${device.name ?: spec.baseName}. $HINT")
                 delay(backoff); backoff = (backoff * 2).coerceAtMost(30_000L); continue
             }
             backoff = 1_000L
             BudsRepository.onLink(Link.Connected, device.name ?: spec.baseName, spec)
-            try { session(socket) } catch (_: IOException) { } finally { runCatching { socket.close() } }
+            try { session(socket) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { BudsRepository.setDiagnostics("Session ended: ${e.javaClass.simpleName}: ${e.message}") }
+            finally { runCatching { socket.close() } }
             BudsRepository.sender = null
             BudsRepository.onLink(Link.Idle, message = "Connection lost. Reconnecting…")
             delay(1_000)
@@ -37,28 +38,32 @@ class BudsConnection(private val adapter: BluetoothAdapter, private val device: 
     }
 
     /**
-     * Tries the earbuds' own service UUID first, then the other known SPP UUIDs, each as a secure and an
-     * insecure socket. Returns the first that connects, or the last error so the UI can show why.
+     * Same as the original client (GalaxyBudsClient.Android BluetoothService.ConnectAsync): one secure RFCOMM
+     * socket to the model's service UUID. Only if that fails, try the other SPP UUIDs the buds advertise.
+     * No SDP refresh: it races with connect() on some phones.
      */
-    private suspend fun connect(): Result<BluetoothSocket> = withContext(Dispatchers.IO) {
-        adapter.cancelDiscovery() // an active scan makes connect() slow and flaky
-        if (device.uuids.isNullOrEmpty()) { runCatching { device.fetchUuidsWithSdp() }; delay(1_500) } // only when nothing is cached
+    private suspend fun connect(): BluetoothSocket? = withContext(Dispatchers.IO) {
+        adapter.cancelDiscovery()
         val advertised = device.uuids?.map { it.uuid }.orEmpty()
         val candidates = (listOf(spec.serviceUuid) + listOf(Uuids.SppNew, Uuids.SppStandard, Uuids.SppLegacy).filter { it in advertised }).distinct()
         val log = StringBuilder()
         log.append("${device.name} · ${device.address}\nmodel ${spec.model} · bond ${device.bondState} · SDK ${android.os.Build.VERSION.SDK_INT}\n")
         log.append("advertised: ${advertised.joinToString { it.toString().take(8) }.ifEmpty { "none" }}\n")
-        var last: Throwable? = null
-        for (uuid in candidates) for (secure in listOf(true, false)) {
-            val tag = "${uuid.toString().take(8)} ${if (secure) "secure" else "insecure"}"
-            val s = runCatching {
-                if (secure) device.createRfcommSocketToServiceRecord(uuid) else device.createInsecureRfcommSocketToServiceRecord(uuid)
-            }.getOrElse { last = it; log.append("$tag: create failed: ${it.message}\n"); null } ?: continue
-            try { s.connect(); BudsRepository.setDiagnostics(log.append("$tag: connected").toString()); return@withContext Result.success(s) }
-            catch (e: IOException) { last = e; log.append("$tag: ${e.message}\n"); runCatching { s.close() }; delay(400) }
+        for (uuid in candidates) {
+            val tag = uuid.toString().take(8)
+            var s: BluetoothSocket? = null
+            try {
+                s = device.createRfcommSocketToServiceRecord(uuid)
+                s.connect()
+                BudsRepository.setDiagnostics(log.append("$tag: connected").toString())
+                return@withContext s
+            } catch (e: Exception) {
+                log.append("$tag: ${e.javaClass.simpleName}: ${e.message}\n")
+                runCatching { s?.close() }
+            }
         }
         BudsRepository.setDiagnostics(log.toString())
-        Result.failure(last ?: IOException("no socket"))
+        null
     }
 
     private suspend fun session(socket: BluetoothSocket) = coroutineScope {

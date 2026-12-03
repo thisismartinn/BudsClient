@@ -15,7 +15,11 @@ import kotlinx.coroutines.*
 /** Keeps the earbud connection alive in the background. Foreground-typed so Android doesn't kill it. */
 @SuppressLint("MissingPermission")
 class BudsService : Service() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // Any unexpected error is reported in the app instead of killing the process.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
+        BudsRepository.setDiagnostics("Error: ${e.javaClass.simpleName}: ${e.message}")
+        BudsRepository.onLink(Link.Idle, message = "Something went wrong. Reopen the app to retry.")
+    })
     private var job: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null

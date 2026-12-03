@@ -11,6 +11,7 @@
     <uses-feature android:name="android.hardware.bluetooth" android:required="true" />
 
     <application
+        android:name=".BudsApp"
         android:allowBackup="false"
         android:label="Galaxy Buds"
         android:supportsRtl="true"
