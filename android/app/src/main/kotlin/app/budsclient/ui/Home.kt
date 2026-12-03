@@ -119,7 +119,7 @@ private fun statusLine(s: BudsState) = when {
     var showLog by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(top = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         TextButton({ showLog = !showLog }) {
-            Text(if (showLog) "Hide connection log" else "Connection log", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (showLog) "Hide connection log" else "Connection log", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (showLog) {
             val log by app.budsclient.BudsRepository.messageLog.collectAsState()
@@ -150,7 +150,7 @@ private fun statusLine(s: BudsState) = when {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onOpen).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Noise control", Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Text(selected?.label ?: "–", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(selected?.label ?: "–", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceAround) {
             for (m in listOf(NoiseControlMode.NoiseReduction, NoiseControlMode.AmbientSound, NoiseControlMode.Off)) ModeButton(m, m == selected, enabled) { onSelect(m) }

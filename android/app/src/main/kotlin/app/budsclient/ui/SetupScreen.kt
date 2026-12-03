@@ -35,7 +35,7 @@ fun SetupScreen(paired: List<Paired>, onPick: (String, Model) -> Unit, onBack: (
         }
     } else {
         SubScreen("Which model?", { chosen = null }) {
-            Text(device.name, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(bottom = 12.dp))
+            Text(device.name, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(bottom = 12.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(Model.entries.filter { it != Model.NULL }) { m -> Row(m.displayName, "") { onPick(device.address, m) } }
             }

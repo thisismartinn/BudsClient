@@ -29,7 +29,7 @@ fun SectionLabel(text: String) {
 private fun RowText(title: String, subtitle: String?, modifier: Modifier) {
     Column(modifier) {
         Text(title, fontSize = 16.sp)
-        if (!subtitle.isNullOrEmpty()) Text(subtitle, Modifier.padding(top = 2.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!subtitle.isNullOrEmpty()) Text(subtitle, Modifier.padding(top = 2.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -53,7 +53,7 @@ fun ChevronRow(title: String, subtitle: String? = null, enabled: Boolean = true,
 fun ValueRow(title: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), fontSize = 14.sp)
-        Text(value, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -62,7 +62,7 @@ fun ValueRow(title: String, value: String) {
 fun StepSlider(title: String, value: Int, range: IntRange, enabled: Boolean = true, label: (Int) -> String = { "$it" }, onCommit: (Int) -> Unit) {
     var local by remember(value) { mutableFloatStateOf(value.toFloat()) }
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Row { Text(title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Medium); Text(label(local.toInt()), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Row { Text(title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Medium); Text(label(local.toInt()), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Slider(value = local, onValueChange = { local = it }, onValueChangeFinished = { onCommit(local.toInt()) },
             valueRange = range.first.toFloat()..range.last.toFloat(), steps = (range.last - range.first - 1).coerceAtLeast(0), enabled = enabled)
     }
@@ -77,7 +77,7 @@ fun <T> Segmented(options: List<T>, selected: T?, label: (T) -> String, enabled:
             val on = o == selected
             Box(Modifier.weight(1f).clip(RoundedCornerShape(50)).background(if (on) cs.primary else cs.surfaceContainerHigh)
                 .clickable(enabled = enabled) { onSelect(o) }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
-                Text(label(o), fontSize = 13.sp, color = if (on) cs.onPrimary else cs.onSurfaceVariant, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal)
+                Text(label(o), fontSize = 14.sp, color = if (on) cs.onPrimary else cs.onSurfaceVariant, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal)
             }
         }
     }

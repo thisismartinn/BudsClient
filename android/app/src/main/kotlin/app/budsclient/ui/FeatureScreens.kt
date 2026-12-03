@@ -29,7 +29,7 @@ private fun Scrollable(content: @Composable ColumnScope.() -> Unit) =
 private fun NotConnected(state: BudsState) {
     if (!state.connected || state.ext == null)
         Text(if (!state.connected) "Connect your earbuds to change these settings." else "Reading settings from the earbuds…",
-            Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
 }
 
 // ---------------------------------------------------------------- Noise control
@@ -111,7 +111,7 @@ fun NoiseControlScreen(state: BudsState, onBack: () -> Unit) = SubScreen("Noise 
                         R.setBool(MsgId.SET_DETECT_CONVERSATIONS, v) { it.copy(detectConversations = v) }
                     }
                     if (e.detectConversations) {
-                        Text("Return to previous mode after", Modifier.padding(top = 4.dp, bottom = 8.dp), fontSize = 13.sp,
+                        Text("Return to previous mode after", Modifier.padding(top = 4.dp, bottom = 8.dp), fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Segmented(listOf(0, 1, 2), e.detectConversationsDuration.coerceIn(0, 2), { "${5 + it * 5} s" }, on) { v ->
                             R.setByte(MsgId.SET_DETECT_CONVERSATIONS_DURATION, v) { it.copy(detectConversationsDuration = v) }
@@ -426,7 +426,7 @@ fun SystemScreen(state: BudsState, onChangeDevice: () -> Unit, onOpen: (String) 
     val on = state.connected
     val i = state.info
     Scrollable {
-        state.notice?.let { Text(it, Modifier.padding(bottom = 8.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary) }
+        state.notice?.let { Text(it, Modifier.padding(bottom = 8.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.primary) }
         SectionLabel("About")
         SettingsCard {
             ValueRow("Name", state.deviceName.ifEmpty { "–" })

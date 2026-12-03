@@ -38,18 +38,18 @@ fun FirmwareScreen(state: BudsState, onBack: () -> Unit) = SubScreen("Firmware",
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Text("Installed: ${current ?: "–"}", fontSize = 14.sp, color = cs.onSurfaceVariant)
         Text("Keep the earbuds out of the case, close to the phone, and charged above 50% until it finishes. Don't leave this app.",
-            Modifier.padding(top = 6.dp, bottom = 8.dp), fontSize = 13.sp, color = cs.onSurfaceVariant)
+            Modifier.padding(top = 6.dp, bottom = 8.dp), fontSize = 14.sp, color = cs.onSurfaceVariant)
 
         if (Firmware.busy || ui.phase == Firmware.Phase.Done) {
             SettingsCard {
                 Text(ui.target ?: "", Modifier.padding(top = 14.dp), fontSize = 15.sp)
                 LinearProgressIndicator({ ui.percent / 100f }, Modifier.fillMaxWidth().padding(vertical = 12.dp))
-                Text(ui.detail ?: "", Modifier.padding(bottom = 12.dp), fontSize = 13.sp, color = cs.onSurfaceVariant)
+                Text(ui.detail ?: "", Modifier.padding(bottom = 12.dp), fontSize = 14.sp, color = cs.onSurfaceVariant)
                 if (Firmware.busy) TextButton(Firmware::cancel, Modifier.padding(bottom = 6.dp)) { Text("Cancel") }
             }
         }
         ui.error?.let {
-            Text(it, Modifier.padding(vertical = 8.dp), fontSize = 13.sp, color = cs.error)
+            Text(it, Modifier.padding(vertical = 8.dp), fontSize = 14.sp, color = cs.error)
         }
 
         SectionLabel("Available builds")
