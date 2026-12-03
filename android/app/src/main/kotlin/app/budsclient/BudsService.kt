@@ -76,14 +76,17 @@ class BudsService : Service() {
             val d = if (android.os.Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
                 else @Suppress("DEPRECATION") i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
             val saved = getSharedPreferences("buds", MODE_PRIVATE).getString("address", null)
-            if (d?.address == saved && BudsRepository.state.value.link != Link.Connected) BudsRepository.wake.trySend(Unit)
+            if (d?.address != saved) return
+            if (i.action == BluetoothDevice.ACTION_ACL_DISCONNECTED) { BudsRepository.aclDown = true; BudsRepository.log("Earbuds disconnected from the phone"); return }
+            BudsRepository.aclDown = false
+            if (BudsRepository.state.value.link != Link.Connected) BudsRepository.wake.trySend(Unit)
         }
     }
     private var receiverRegistered = false
 
     override fun onCreate() {
         super.onCreate()
-        runCatching { registerReceiver(aclReceiver, android.content.IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED)); receiverRegistered = true }
+        runCatching { registerReceiver(aclReceiver, android.content.IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED).apply { addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED) }); receiverRegistered = true }
     }
 
     override fun onDestroy() { if (receiverRegistered) runCatching { unregisterReceiver(aclReceiver) }; scope.cancel(); BudsRepository.onLink(Link.Idle); super.onDestroy() }

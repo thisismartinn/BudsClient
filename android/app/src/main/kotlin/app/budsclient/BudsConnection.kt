@@ -31,6 +31,7 @@ class BudsConnection(private val adapter: BluetoothAdapter, private val device: 
     suspend fun run() = coroutineScope {
         var byUser = true      // first attempt (app opened) and Reconnect taps show progress and errors
         var autoTries = 0      // after the earbuds reconnect on their own, RFCOMM may need a moment: retry briefly
+        var reattaches = 0     // consecutive short sessions; stops a reconnect loop if the earbuds keep dropping us
         while (isActive) {
             if (BudsRepository.altMode.value) { altSession(); continue }
             if (byUser) BudsRepository.onLink(Link.Connecting, message = null)
@@ -42,7 +43,9 @@ class BudsConnection(private val adapter: BluetoothAdapter, private val device: 
                 byUser = waitForWake(); autoTries = 0; continue
             }
             autoTries = 0
+            BudsRepository.aclDown = false
             BudsRepository.onLink(Link.Connected, device.name ?: spec.baseName, spec)
+            val started = System.currentTimeMillis()
             try { session(socket) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { BudsRepository.log("Session ended: ${e.javaClass.simpleName}: ${e.message}") }
@@ -51,7 +54,11 @@ class BudsConnection(private val adapter: BluetoothAdapter, private val device: 
             Firmware.onDisconnected()
             if (BudsRepository.altMode.value) continue // left on purpose for the rename channel
             if (BudsRepository.restartPending) { BudsRepository.restartPending = false; delay(100); byUser = true; continue }
-            // Usually the earbuds went back in the case: show Disconnected and wait (no background retries).
+            // The data link often drops right after the earbuds leave the case while they stay connected to the phone.
+            // If Android hasn't reported the earbuds gone, reattach quietly; otherwise show Disconnected and wait.
+            delay(1_500)
+            reattaches = if (System.currentTimeMillis() - started > 15_000) 0 else reattaches + 1
+            if (!BudsRepository.aclDown && reattaches <= 5) { BudsRepository.log("Data link dropped, earbuds still connected: reattaching"); byUser = false; continue }
             BudsRepository.onLink(Link.Idle, message = null)
             byUser = waitForWake()
         }

@@ -156,6 +156,9 @@ object BudsRepository {
         if (_state.value.link == Link.Idle) _state.update { it.copy(link = Link.Connecting, message = null) }
         wake.trySend(Unit)
     }
+    /** Set when Android reports the earbuds' Bluetooth link dropped (case closed / out of range). */
+    @Volatile var aclDown = false
+
     /** Connection attempts go to the message log instead of the home screen. */
     fun log(line: String) = _log.update { (listOf("${timeFmt.format(java.util.Date())}  $line") + it).take(60) }
 
