@@ -13,30 +13,21 @@ Download the latest APK from [Releases](../../releases).
 
 ## Features
 
-- **Home:** battery for each earbud and the case, with charging bolts, and whether the earbuds are in your ears, out of the case or in the case
-- **Noise control:** noise cancelling, ambient sound and off, plus noise cancelling level, ambient volume, voice detection, siren detection and auto pause
-- **Equalizer:** presets, a 9-band custom EQ (63 Hz – 16 kHz, ±10 dB), left/right balance and adaptive sound
-- **Touch controls:** lock the touchpad, turn gestures on or off, set "touch and hold" separately for each earbud, and choose which noise modes to switch between
-- **Find my earbuds:** make them beep, and mute either side
-- **Advanced:** seamless connection, sidetone, call path control and more, depending on the model
-- **About earbuds:** firmware, hardware and serial details, fit test, self test and a message log you can copy
-- **Firmware:** update or downgrade from the online list, or install a `.bin` file
-- **Rename:** change the earbuds' Bluetooth name from inside the app
-- **Pairing mode** and **factory reset**
+Noise control, equalizer (presets and a 9-band custom EQ), touch controls, find my earbuds, advanced settings, firmware update and downgrade, rename, fit and self test, pairing mode and factory reset. Settings only appear when your model and firmware support them.
 
-Settings only appear when your model and firmware support them.
+**Parity with the original mobile client:** every everyday setting and tool is here. Not ported yet: battery history, usage reports, Find My Mobile setup, hidden debug mode and spatial audio head tracking.
 
 ## Why a rewrite?
 
-BudsConnect is based on the reverse-engineered protocol work of [GalaxyBudsClient](https://github.com/timschneeb/GalaxyBudsClient), a cross-platform desktop app written in C# and Avalonia. That app is great on Windows, macOS and Linux, but a phone needs something different:
+BudsConnect is based on the reverse-engineered protocol work of [GalaxyBudsClient](https://github.com/timschneeb/GalaxyBudsClient), a cross-platform app written in C# and Avalonia. It runs on Windows, macOS, Linux and Android from one codebase, which makes it heavy on a phone:
 
-| | Desktop client (C# / Avalonia) | BudsConnect |
+| | Original client (C# / Avalonia) | BudsConnect |
 |---|---|---|
 | Runtime | .NET + Avalonia, bundled with the app | Kotlin and Jetpack Compose, which Android already has |
-| APK size | Tens of MB | **About 1.4 MB** |
+| Size | About 246 MB (desktop), about 80 MB (Android) | **About 1.4 MB** |
 | Startup | Loads the .NET runtime first | Opens instantly |
-| Look and feel | Designed for desktop windows | Built for phones: system font, light and dark mode, predictive back, edge-to-edge |
-| Background | Built for an always-on desktop | One foreground service while connected; no polling and no background reconnect loops |
+| Look and feel | One UI shared by desktop and mobile | Built for phones: system font, light and dark mode, predictive back, edge-to-edge |
+| Background | Designed around an always-on desktop app | One foreground service while connected; no polling and no background reconnect loops |
 
 The rewrite also makes some choices that suit a phone:
 
