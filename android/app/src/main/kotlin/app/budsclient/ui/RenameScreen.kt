@@ -16,14 +16,17 @@ fun RenameScreen(onBack: () -> Unit) = SubScreen("Rename", onBack) {
     DisposableEffect(Unit) { R.enterRename(); onDispose { R.leaveRename() } }
     val st by R.rename.collectAsStateWithLifecycle()
     var name by remember { mutableStateOf("") }
+    var timedOut by remember { mutableStateOf(false) }
+    LaunchedEffect(st.connected) { timedOut = false; if (st.connected) { kotlinx.coroutines.delay(6_000); timedOut = true } }
     LaunchedEffect(st.current) { if (name.isEmpty() && st.current != null) name = st.current!! }
     val valid = Rename.isValid(name, st.limit)
     val cs = MaterialTheme.colorScheme
     Text(
         when {
             st.error != null -> st.error!!
-            !st.connected -> "Opening the rename channel… The normal connection pauses until you leave this page."
-            st.limit == null -> "Reading the current name…"
+            !st.connected -> "Connecting to the earbuds…"
+            st.limit == null && timedOut -> "The earbuds didn't reply. Go back and try again."
+            st.limit == null -> "Getting the name from the earbuds…"
             st.done -> "Renamed. It can take a moment to show up in Bluetooth settings."
             else -> "Up to ${st.limit!! - 1} bytes."
         },

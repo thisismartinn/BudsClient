@@ -81,12 +81,6 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
                     Text(if (state.link == Link.Connecting) "Connecting…" else "Reconnect")
                 }
                 TextButton(onChangeDevice) { Text("Choose other earbuds") }
-                var showLog by remember { mutableStateOf(false) }
-                TextButton({ showLog = !showLog }) { Text(if (showLog) "Hide connection log" else "Connection log", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                if (showLog) {
-                    val log by app.budsclient.BudsRepository.messageLog.collectAsState()
-                    DiagPanel(log.take(40).joinToString("\n").ifEmpty { "Nothing logged yet" })
-                }
             }
         }
         AnimatedVisibility(connected, enter = fadeIn(tween(400)) + expandVertically(tween(400)), exit = fadeOut(tween(250)) + shrinkVertically(tween(300))) {
@@ -109,6 +103,7 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
                 Row(Modifier.height(IntrinsicSize.Min)) { Tile(Icons.Outlined.Info, "About earbuds", "Firmware, rename, fit test, reset", Modifier.fillMaxWidth().fillMaxHeight()) { onOpen("system") } }
             }
         }
+        if (state.link != Link.Connected) ConnectionLog()
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -120,10 +115,23 @@ private fun statusLine(s: BudsState) = when {
     else -> "Disconnected"
 }
 
+@Composable private fun ConnectionLog() {
+    var showLog by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(top = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        TextButton({ showLog = !showLog }) {
+            Text(if (showLog) "Hide connection log" else "Connection log", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (showLog) {
+            val log by app.budsclient.BudsRepository.messageLog.collectAsState()
+            DiagPanel(log.take(40).joinToString("\n").ifEmpty { "Nothing logged yet" })
+        }
+    }
+}
+
 @Composable private fun DeviceChip(connected: Boolean, onClick: () -> Unit) {
     Box(Modifier.clickable(onClick = onClick)) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-            Text("🎧", fontSize = 16.sp)
+            Icon(Icons.Rounded.Headphones, "Choose earbuds", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onPrimary)
         }
         if (connected) Box(Modifier.size(11.dp).align(Alignment.TopEnd).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0xFF1FA84F))
             .border(2.dp, MaterialTheme.colorScheme.background, CircleShape))
@@ -140,8 +148,10 @@ private fun statusLine(s: BudsState) = when {
 
 @Composable private fun NoiseCard(selected: NoiseControlMode?, enabled: Boolean, onSelect: (NoiseControlMode) -> Unit, onOpen: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onOpen).padding(16.dp)) {
-        Text("Noise control", fontSize = 16.sp, fontWeight = FontWeight.Medium)
-        Text(selected?.label ?: "–", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Noise control", Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(selected?.label ?: "–", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceAround) {
             for (m in listOf(NoiseControlMode.NoiseReduction, NoiseControlMode.AmbientSound, NoiseControlMode.Off)) ModeButton(m, m == selected, enabled) { onSelect(m) }
         }
@@ -160,9 +170,9 @@ private fun statusLine(s: BudsState) = when {
 }
 
 @Composable private fun Tile(icon: ImageVector, title: String, subtitle: String, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.heightIn(min = 124.dp).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick).padding(16.dp)) {
+    Column(modifier.heightIn(min = 108.dp).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick).padding(14.dp)) {
         Icon(icon, null, Modifier.size(22.dp))
-        Spacer(Modifier.weight(1f).heightIn(min = 16.dp))
+        Spacer(Modifier.weight(1f).heightIn(min = 12.dp))
         Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }

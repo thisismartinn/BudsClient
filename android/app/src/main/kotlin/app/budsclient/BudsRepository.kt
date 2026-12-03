@@ -127,6 +127,7 @@ object BudsRepository {
         if (connected) Rename.requests.forEach { m -> altSender?.invoke(m) }
     }
     fun onAltMessage(msg: SppMessage) {
+        log("alt ${msg.id} ${msg.payload.take(24).joinToString(" ") { "%02X".format(it) }}")
         try {
             Rename.parseCharLimit(msg)?.let { l -> _rename.update { it.copy(limit = l) } }
             Rename.parseCurrentName(msg)?.let { n -> _rename.update { it.copy(current = n) } }

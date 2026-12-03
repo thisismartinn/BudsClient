@@ -21,11 +21,11 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun SubScreen(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
         Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", Modifier.offset(x = (-4).dp).clip(CircleShape).clickable(onClick = onBack).padding(4.dp).size(26.dp))
-        Spacer(Modifier.height(14.dp))
-        Text(title, fontSize = 30.sp, fontWeight = FontWeight.Light)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
+        Text(title, fontSize = 28.sp, fontWeight = FontWeight.Light)
+        Spacer(Modifier.height(12.dp))
         content()
     }
 }
