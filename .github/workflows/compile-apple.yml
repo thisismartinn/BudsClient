@@ -1,4 +1,4 @@
-name: Compile Apple app
+name: Compile Apple apps
 
 on:
   push:
@@ -9,9 +9,21 @@ on:
   workflow_dispatch:
 
 jobs:
-  ios:
-    name: iOS app and widget
+  build:
+    name: ${{ matrix.name }}
     runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: iOS app and widget
+            scheme: BudsClient
+            destination: generic/platform=iOS Simulator
+            log: ios
+          - name: macOS app
+            scheme: BudsClientMac
+            destination: generic/platform=macOS
+            log: macos
     defaults:
       run:
         working-directory: Apple
@@ -24,20 +36,20 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen
 
-      - name: Build (iOS Simulator, unsigned)
+      - name: Build (unsigned)
         run: |
           set -o pipefail
           xcodebuild build \
             -project BudsClient.xcodeproj \
-            -scheme BudsClient \
-            -destination 'generic/platform=iOS Simulator' \
+            -scheme "${{ matrix.scheme }}" \
+            -destination "${{ matrix.destination }}" \
             -configuration Debug \
             CODE_SIGNING_ALLOWED=NO \
-            | tee build.log | (command -v xcpretty >/dev/null && xcpretty || cat)
+            | tee build-${{ matrix.log }}.log | (command -v xcpretty >/dev/null && xcpretty || cat)
 
       - name: Upload build log
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: xcodebuild-log
-          path: Apple/build.log
+          name: xcodebuild-log-${{ matrix.log }}
+          path: Apple/build-${{ matrix.log }}.log
