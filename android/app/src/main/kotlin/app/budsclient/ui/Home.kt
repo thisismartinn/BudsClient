@@ -6,7 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -76,6 +76,12 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
                     Text(if (state.link == Link.Connecting) "Connecting…" else "Reconnect")
                 }
                 TextButton(onChangeDevice) { Text("Choose other earbuds") }
+                var showLog by remember { mutableStateOf(false) }
+                TextButton({ showLog = !showLog }) { Text(if (showLog) "Hide connection log" else "Connection log", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (showLog) {
+                    val log by app.budsclient.BudsRepository.messageLog.collectAsState()
+                    DiagPanel(log.take(40).joinToString("\n").ifEmpty { "Nothing logged yet" })
+                }
             }
         }
         AnimatedVisibility(connected, enter = fadeIn(tween(400)) + expandVertically(tween(400)), exit = fadeOut(tween(250)) + shrinkVertically(tween(300))) {

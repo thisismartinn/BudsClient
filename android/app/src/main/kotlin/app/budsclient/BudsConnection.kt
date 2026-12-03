@@ -125,7 +125,7 @@ class BudsConnection(private val adapter: BluetoothAdapter, private val device: 
                 val input = socket.inputStream
                 while (isActive) {
                     val n = input.read(buf)
-                    if (n < 0) break
+                    if (n < 0) { BudsRepository.log("Earbuds closed the connection"); break }
                     for (m in parser.feed(buf, n)) if (alternative) BudsRepository.onAltMessage(m) else BudsRepository.onMessage(m, spec)
                 }
             }
