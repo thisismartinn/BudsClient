@@ -1,6 +1,7 @@
 package app.budsclient.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -505,6 +506,14 @@ private fun MessageLog() {
         ChevronRow(if (open) "Hide" else "Show messages from the earbuds", "Useful when something isn't detected") { open = !open }
         if (open) {
             val log by R.messageLog.collectAsState()
+            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            androidx.compose.material3.OutlinedButton({
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(log.joinToString("\n")))
+                android.widget.Toast.makeText(ctx, "Log copied", android.widget.Toast.LENGTH_SHORT).show()
+            }, Modifier.padding(bottom = 10.dp), enabled = log.isNotEmpty()) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Copy log")
+            }
             androidx.compose.foundation.text.selection.SelectionContainer {
                 Text(log.joinToString("\n").ifEmpty { "Nothing received yet" }, Modifier.padding(bottom = 12.dp), fontSize = 11.sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)

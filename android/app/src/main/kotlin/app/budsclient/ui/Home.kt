@@ -38,6 +38,7 @@ import app.budsclient.BudsState
 import app.budsclient.Link
 import app.budsclient.protocol.EqPreset
 import app.budsclient.protocol.Model
+import app.budsclient.protocol.Placement
 import app.budsclient.protocol.NoiseControlMode
 
 private fun drawableFor(ctx: android.content.Context, model: Model?, side: String): Int {
@@ -88,7 +89,7 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (diagnostics.startsWith("Ignored")) DiagPanel(diagnostics)
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
-                    Battery("L", state.batteryL); Battery("Case", state.batteryCase); Battery("R", state.batteryR)
+                    Battery("L", state.batteryL); state.batteryCase?.takeIf { it > 0 }?.let { Battery("Case", it) }; Battery("R", state.batteryR)
                 }
                 NoiseCard(state.noiseControl, enabled = true, onSelect = onNoiseControl, onOpen = { onOpen("noise") })
                 val eq = eqOf(state)
@@ -110,9 +111,21 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
     }
 }
 
+private fun wearLine(l: Placement, r: Placement): String? {
+    val inCase = setOf(Placement.Case, Placement.ClosedCase, Placement.Charging)
+    return when {
+        l == Placement.Wearing && r == Placement.Wearing -> "In ears"
+        l == Placement.Wearing -> "Left in ear"
+        r == Placement.Wearing -> "Right in ear"
+        l == Placement.Idle || r == Placement.Idle -> "Out of case"
+        l in inCase && r in inCase -> "In case"
+        else -> null
+    }
+}
+
 private fun statusLine(s: BudsState) = when {
     s.message != null -> s.message
-    s.link == Link.Connected -> "Connected"
+    s.link == Link.Connected -> wearLine(s.placementL, s.placementR)?.let { "Connected · $it" } ?: "Connected"
     s.link == Link.Connecting -> "Connecting…"
     else -> "Disconnected"
 }
@@ -162,12 +175,12 @@ private fun statusLine(s: BudsState) = when {
 
 @Composable fun ModeButton(mode: NoiseControlMode, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    Column(Modifier.width(88.dp).clickable(enabled = enabled, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(112.dp).clickable(enabled = enabled, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(54.dp).clip(CircleShape).then(if (selected) Modifier.background(cs.primary) else Modifier.border(1.dp, cs.outlineVariant, CircleShape)),
             contentAlignment = Alignment.Center) {
             Icon(mode.icon, null, Modifier.size(24.dp), tint = if (selected) cs.onPrimary else cs.onSurface.copy(alpha = if (enabled) 1f else .4f))
         }
-        Text(mode.label, Modifier.padding(top = 6.dp), fontSize = 13.sp, textAlign = TextAlign.Center, color = if (selected) cs.onSurface else cs.onSurfaceVariant)
+        Text(mode.label, Modifier.padding(top = 6.dp), fontSize = 13.sp, maxLines = 1, softWrap = false, textAlign = TextAlign.Center, color = if (selected) cs.onSurface else cs.onSurfaceVariant)
     }
 }
 
