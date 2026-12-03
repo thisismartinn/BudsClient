@@ -1,12 +1,13 @@
 import SwiftUI
 
 enum SidebarItem: String, CaseIterable, Identifiable {
-    case overview = "Overview", sound = "Sound", find = "Find my Buds", device = "Device"
+    case overview = "Overview", sound = "Sound", touch = "Touch controls", find = "Find my Buds", device = "Device"
     var id: String { rawValue }
     var symbol: String {
         switch self {
         case .overview: return "house"
         case .sound: return "speaker.wave.2"
+        case .touch: return "hand.tap"
         case .find: return "dot.radiowaves.left.and.right"
         case .device: return "earbuds"
         }
@@ -30,6 +31,7 @@ struct MacRootView: View {
             switch item {
             case .overview: MacOverviewView(connection: connection)
             case .sound: SoundPage(connection: connection)
+            case .touch: TouchPage(connection: connection)
             case .find: FindPage(connection: connection)
             case .device: DevicePage(connection: connection)
             }

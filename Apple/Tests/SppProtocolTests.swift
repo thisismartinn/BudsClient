@@ -61,4 +61,19 @@ final class SppProtocolTests: XCTestCase {
         XCTAssertEqual(s.noiseControl, .noiseCancelling)
         XCTAssertEqual(EqualizerPreset.dynamic.wireValue, 3)
     }
+
+    func testTouchGesturesDecodeAndEncode() {
+        var payload = [UInt8](repeating: 0, count: 25)
+        payload[0] = 2
+        payload[10] = 0x80 | 0x08 | 0x01          // unlocked, single tap + hold only
+        payload[21] = 0x40 | 0x10 | 0x04 | 0x01   // left: anc+off, right: anc+off
+        var s = BudsDeviceStatus()
+        XCTAssertTrue(s.apply(SppFrame(id: 97, payload: payload)))
+        XCTAssertEqual(s.touch, TouchGestures(locked: false, single: true, double: false, triple: false,
+                                              hold: true, doubleCall: false, holdCall: false))
+        XCTAssertEqual(s.cycleLeft, .ancOff)
+        XCTAssertEqual(s.cycleRight, .ancOff)
+        XCTAssertEqual(s.touch?.payload(includeCalls: true), [1, 1, 0, 0, 1, 0, 0])
+        XCTAssertEqual(TouchGestures(locked: true).payload(includeCalls: false), [0, 1, 1, 1, 1])
+    }
 }

@@ -96,6 +96,31 @@ final class BudsConnection: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
         }
     }
 
+    /// Touch controls are only known to work on the Buds2 layout so far.
+    var supportsTouchControls: Bool {
+        let n = deviceName.lowercased()
+        return !(n.contains("buds3") || n.contains("buds4")) && status.touch != nil
+    }
+
+    func updateTouch(_ change: (inout TouchGestures) -> Void) {
+        guard var touch = status.touch else { return }
+        let previous = touch
+        change(&touch)
+        status.touch = touch
+        if !send(Spp.encode(.lockTouchpad, payload: touch.payload(includeCalls: status.revision >= 1))) {
+            status.touch = previous
+        }
+    }
+
+    func setCycle(left: CycleMode?, right: CycleMode?) {
+        guard let l = left ?? status.cycleLeft, let r = right ?? status.cycleRight else { return }
+        let previous = (status.cycleLeft, status.cycleRight)
+        status.cycleLeft = l; status.cycleRight = r
+        if !send(Spp.encode(.setTouchAndHoldNoiseControls, payload: l.bytes + r.bytes)) {
+            (status.cycleLeft, status.cycleRight) = previous
+        }
+    }
+
     func setFinding(_ on: Bool) {
         if send(Spp.encode(on ? .findMyEarbudsStart : .findMyEarbudsStop)) { isFinding = on }
     }

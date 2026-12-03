@@ -11,6 +11,8 @@ enum SppMsgId: UInt8 {
     case managerInfo = 136
     case noiseControlsUpdate = 119
     case noiseControls = 120
+    case setTouchAndHoldNoiseControls = 121
+    case lockTouchpad = 144
     case equalizer = 134
     case findMyEarbudsStart = 160
     case findMyEarbudsStop = 161
@@ -114,6 +116,48 @@ enum EqualizerPreset: UInt8, CaseIterable, Identifiable {
     var wireValue: UInt8 { rawValue + 1 }
 }
 
+/// Which gestures are on (Buds2 Pro layout). "Locked" turns every gesture off.
+struct TouchGestures: Equatable {
+    var locked = false
+    var single = true, double = true, triple = true, hold = true
+    var doubleCall = true, holdCall = true
+
+    /// `includeCalls` is true from status revision 1 on.
+    func payload(includeCalls: Bool) -> [UInt8] {
+        let flags: [Bool] = [!locked, single, double, triple, hold] + (includeCalls ? [doubleCall, holdCall] : [])
+        return flags.map { $0 ? 1 : 0 }
+    }
+}
+
+/// The two noise control modes that touch and hold cycles between.
+enum CycleMode: CaseIterable, Identifiable {
+    case ancOff, ambOff, ancAmb
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .ancOff: return "Noise cancelling and off"
+        case .ambOff: return "Ambient sound and off"
+        case .ancAmb: return "Noise cancelling and ambient sound"
+        }
+    }
+    /// Wire order: noise cancelling, ambient, off.
+    var bytes: [UInt8] {
+        switch self {
+        case .ancOff: return [1, 0, 1]
+        case .ambOff: return [0, 1, 1]
+        case .ancAmb: return [1, 1, 0]
+        }
+    }
+    init?(anc: Bool, amb: Bool, off: Bool) {
+        switch (anc, amb, off) {
+        case (true, false, true): self = .ancOff
+        case (false, true, true): self = .ambOff
+        case (true, true, false): self = .ancAmb
+        default: return nil
+        }
+    }
+}
+
 /// What the Buds report in their status messages (Buds2 Pro layout).
 struct BudsDeviceStatus: Equatable {
     var leftBattery: Int?
@@ -127,6 +171,10 @@ struct BudsDeviceStatus: Equatable {
     /// nil = off
     var equalizer: EqualizerPreset?
     var isEqualizerKnown = false
+    var revision = 0
+    var touch: TouchGestures?
+    var cycleLeft: CycleMode?
+    var cycleRight: CycleMode?
 
     private static func percent(_ v: UInt8) -> Int? { v <= 100 ? Int(v) : nil }
 
@@ -147,6 +195,16 @@ struct BudsDeviceStatus: Equatable {
             leftBattery = Self.percent(p[2]); rightBattery = Self.percent(p[3]); caseBattery = Self.percent(p[7])
             applyPlacement(p[6])
             if p.count > 12 { noiseControl = NoiseControlMode(rawValue: p[12]) }
+            revision = Int(p[0])
+            if p.count > 21 {
+                let b = p[10]
+                touch = TouchGestures(locked: b & 0x80 == 0, single: b & 0x08 != 0, double: b & 0x04 != 0,
+                                      triple: b & 0x02 != 0, hold: b & 0x01 != 0,
+                                      doubleCall: b & 0x10 != 0, holdCall: b & 0x20 != 0)
+                let c = p[21]
+                cycleRight = CycleMode(anc: c & 0x04 != 0, amb: c & 0x02 != 0, off: c & 0x01 != 0)
+                cycleLeft = CycleMode(anc: c & 0x40 != 0, amb: c & 0x20 != 0, off: c & 0x10 != 0)
+            }
             if p.count > 9 {
                 isEqualizerKnown = true
                 equalizer = p[9] == 0 ? nil : EqualizerPreset(rawValue: p[9] - 1)

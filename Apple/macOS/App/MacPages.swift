@@ -118,3 +118,66 @@ struct DevicePage: View {
         BudsText.percent(percent) + (charging ? " · Charging" : "")
     }
 }
+
+struct TouchPage: View {
+    @ObservedObject var connection: BudsConnection
+
+    private func gesture(_ title: String, _ keyPath: WritableKeyPath<TouchGestures, Bool>) -> some View {
+        Toggle(title, isOn: Binding(
+            get: { connection.status.touch?[keyPath: keyPath] ?? false },
+            set: { value in connection.updateTouch { $0[keyPath: keyPath] = value } }))
+    }
+
+    var body: some View {
+        Group {
+            if connection.state != .connected {
+                NotConnectedView(connection: connection)
+            } else if !connection.supportsTouchControls {
+                VStack(spacing: 8) {
+                    Text("Touch controls aren't available for these Buds yet").font(.title3.bold())
+                    Text("Only the Buds2 family is supported so far.").foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.budsBackground)
+            } else {
+                let locked = connection.status.touch?.locked ?? false
+                Form {
+                    Section {
+                        Toggle("Lock touchpad", isOn: Binding(
+                            get: { locked },
+                            set: { value in connection.updateTouch { $0.locked = value } }))
+                    } footer: {
+                        Text("Turns off every touch gesture.")
+                    }
+                    Section("Gestures") {
+                        gesture("Single tap", \.single)
+                        gesture("Double tap", \.double)
+                        gesture("Triple tap", \.triple)
+                        gesture("Touch and hold", \.hold)
+                    }
+                    .disabled(locked)
+                    if connection.status.revision >= 1 {
+                        Section("During calls") {
+                            gesture("Double tap", \.doubleCall)
+                            gesture("Touch and hold", \.holdCall)
+                        }
+                        .disabled(locked)
+                    }
+                    Section("Touch and hold changes") {
+                        cyclePicker("Left earbud", connection.status.cycleLeft) { connection.setCycle(left: $0, right: nil) }
+                        cyclePicker("Right earbud", connection.status.cycleRight) { connection.setCycle(left: nil, right: $0) }
+                    }
+                    .disabled(locked)
+                }
+                .formStyle(.grouped)
+            }
+        }
+        .navigationTitle("Touch controls")
+    }
+
+    private func cyclePicker(_ title: String, _ value: CycleMode?, _ set: @escaping (CycleMode) -> Void) -> some View {
+        Picker(title, selection: Binding(get: { value }, set: { if let m = $0 { set(m) } })) {
+            ForEach(CycleMode.allCases) { Text($0.title).tag(Optional($0)) }
+        }
+    }
+}
