@@ -71,6 +71,11 @@ class MessagesTest {
         assertTrue(s.chargingCase); assertFalse(s.chargingL)
     }
 
+    @Test fun sevenByteStatusFromOlderFirmware() {
+        val s = StatusUpdate.decode(SppMessage(MsgId.STATUS_UPDATED, payload = byteArrayOf(1, 80, 75, 1, 1, 0x11, 60)), spec)
+        assertEquals(60, s.batteryCase); assertFalse(s.chargingL)
+    }
+
     @Test fun shortStatusPayloadIsRejectedNotCrashed() {
         assertFailsWith<InvalidPacketException> { StatusUpdate.decode(SppMessage(MsgId.STATUS_UPDATED, payload = byteArrayOf(1, 2)), spec) }
     }

@@ -43,8 +43,9 @@ data class StatusUpdate(
                 caseBat = p[6]
             }
             var cl = false; var cr = false; var cc = false
-            if (spec.supports(Feature.ChargingState)) {
-                need(8)
+            // Charging flags only exist on newer firmware (FeatureRule(11, statusRevision 1)); older firmware
+            // sends 7 bytes, so read them only when present instead of rejecting the whole status.
+            if (spec.supports(Feature.ChargingState) && p.size >= 8) {
                 cl = p[7] and 16 != 0; cr = p[7] and 4 != 0; cc = p[7] and 1 != 0
                 if (cl) l = Placement.Charging
                 if (cr) r = Placement.Charging
