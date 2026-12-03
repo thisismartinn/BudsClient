@@ -41,15 +41,8 @@ class BudsService : Service() {
         return START_STICKY
     }
 
-    /** Name first (works for default names), then Bluetooth service UUIDs (works for renamed Buds2 and newer). */
-    private fun guessSpec(d: BluetoothDevice): DeviceSpec? {
-        DeviceSpecs.all.sortedByDescending { it.baseName.length }.firstOrNull { d.name?.contains(it.baseName, ignoreCase = true) == true }?.let { return it }
-        val uuids = d.uuids?.map { it.uuid } ?: return null
-        if (Uuids.SppNew !in uuids) return null
-        val handsfree = java.util.UUID.fromString("0000111e-0000-1000-8000-00805f9b34fb")
-        val leAudio = java.util.UUID.fromString("0000184e-0000-1000-8000-00805f9b34fb")
-        return DeviceSpecs.byModel(if (handsfree in uuids && leAudio in uuids) Model.Buds2Pro else Model.Buds2)
-    }
+    private fun guessSpec(d: BluetoothDevice): DeviceSpec? =
+        ModelDetector.detect(d.name, d.uuids?.map { it.uuid })?.let { DeviceSpecs.byModel(it) }
 
     private suspend fun connectToPairedBuds() {
         val adapter = getSystemService(BluetoothManager::class.java).adapter

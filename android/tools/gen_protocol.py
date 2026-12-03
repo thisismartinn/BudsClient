@@ -109,4 +109,7 @@ body += """    )
 }
 """
 (out / "DeviceSpecs.kt").write_text(body)
-print(f"MsgIds={len(msg)} Models={len(models)} Features={len(feats)} Specs={len(specs)}")
+ids = re.findall(r"\[AssociatedModel\(Models\.(\w+)\)\]\s*\w+\s*=\s*(\d+)", consts)
+(out / "DeviceIds.kt").write_text(PKG + "/** Samsung device ids (as embedded in the buds' Bluetooth service UUID) to model. */\nobject DeviceIds {\n    val modelById: Map<Int, Model> = mapOf(\n" +
+    "".join(f"        {i} to Model.{m},\n" for m, i in ids) + "    )\n}\n")
+print(f"DeviceIds={len(ids)} MsgIds={len(msg)} Models={len(models)} Features={len(feats)} Specs={len(specs)}")

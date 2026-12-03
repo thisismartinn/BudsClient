@@ -91,3 +91,36 @@ class ExtendedStatusTest {
         assertContentEquals(byteArrayOf(1, 1, 34), ManagerInfo.message(34).payload)
     }
 }
+
+class ModelDetectorTest {
+    private fun id(hex: String) = java.util.UUID.fromString("d908aab5-7a90-4cbe-8641-86a553db$hex")
+
+    @Test fun defaultNamesForEveryModel() {
+        val names = mapOf(
+            "Galaxy Buds (1A2B)" to Model.Buds, "Galaxy Buds+ (1A2B)" to Model.BudsPlus, "Galaxy Buds Live (1A2B)" to Model.BudsLive,
+            "Galaxy Buds Pro (1A2B)" to Model.BudsPro, "Galaxy Buds2 (1A2B)" to Model.Buds2, "Galaxy Buds2 Pro (1A2B)" to Model.Buds2Pro,
+            "Galaxy Buds FE (1A2B)" to Model.BudsFe, "Galaxy Buds Core (1A2B)" to Model.BudsCore, "Galaxy Buds3 (1A2B)" to Model.Buds3,
+            "Galaxy Buds3 Pro (1A2B)" to Model.Buds3Pro, "Galaxy Buds3 FE (1A2B)" to Model.Buds3Fe, "Galaxy Buds4 (1A2B)" to Model.Buds4,
+            "Galaxy Buds4 Pro (1A2B)" to Model.Buds4Pro,
+        )
+        for ((n, m) in names) assertEquals(m, ModelDetector.detect(n, null), n)
+    }
+
+    @Test fun deviceIdSurvivesRenaming() {
+        assertEquals(Model.Buds2Pro, ModelDetector.detect("Pradeep's earbuds", listOf(id("0147"))))   // 0x147 = 327 (big-endian)
+        assertEquals(Model.Buds2Pro, ModelDetector.detect("Pradeep's earbuds", listOf(id("4701"))))   // same id, little-endian
+        assertEquals(Model.Buds3Pro, ModelDetector.detect("x", listOf(id("0154"))))                   // 340
+        assertEquals(Model.Buds4Pro, ModelDetector.detect("x", listOf(id("0168"))))                   // 360
+    }
+
+    @Test fun signatureFallbackAndUnknown() {
+        val spp = Uuids.SppNew
+        val hf = java.util.UUID.fromString("0000111e-0000-1000-8000-00805f9b34fb")
+        val le = java.util.UUID.fromString("0000184e-0000-1000-8000-00805f9b34fb")
+        assertEquals(Model.Buds2Pro, ModelDetector.detect("renamed", listOf(spp, hf, le)))
+        assertEquals(Model.Buds2, ModelDetector.detect("renamed", listOf(spp)))
+        assertNull(ModelDetector.detect("JBL Speaker", listOf(hf)))
+    }
+
+    @Test fun everyDeviceIdMapsToASpec() = DeviceIds.modelById.values.forEach { assertNotNull(DeviceSpecs.byModel(it), "$it") }
+}
