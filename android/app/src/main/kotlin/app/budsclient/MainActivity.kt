@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,6 +26,7 @@ import app.budsclient.ui.*
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge() // dark status-bar icons on the light theme, light ones on dark
         super.onCreate(savedInstanceState)
         setContent {
             BudsTheme {
@@ -59,14 +61,20 @@ class MainActivity : ComponentActivity() {
         }
         NavHost(nav, startDestination = "home") {
             composable("home") {
-                HomeScreen(state, diagnostics, lastCrash, BudsRepository::setNoiseControl, onOpenNoise = { nav.navigate("noise") }, onChangeDevice = { nav.navigate("setup") },
+                HomeScreen(state, diagnostics, lastCrash, BudsRepository::setNoiseControl, onOpen = { nav.navigate(it) }, onChangeDevice = { nav.navigate("setup") },
                     onAddDevice = { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
             }
             composable("setup") {
                 SetupScreen(paired, onPick = { addr, model -> BudsService.select(this@MainActivity, addr, model); nav.popBackStack("home", false) },
                     onBack = { nav.popBackStack() }, onOpenSettings = { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
             }
-            composable("noise") { NoiseControlScreen(state, BudsRepository::setNoiseControl) { nav.popBackStack() } }
+            val back: () -> Unit = { nav.popBackStack() }
+            composable("noise") { NoiseControlScreen(state, back) }
+            composable("eq") { EqualizerScreen(state, back) }
+            composable("touch") { TouchScreen(state, back) }
+            composable("find") { FindScreen(state, back) }
+            composable("advanced") { AdvancedScreen(state, back) }
+            composable("system") { SystemScreen(state, onChangeDevice = { nav.navigate("setup") }, onBack = back) }
         }
     }
 }

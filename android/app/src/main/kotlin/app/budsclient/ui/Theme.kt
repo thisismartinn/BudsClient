@@ -3,6 +3,9 @@ package app.budsclient.ui
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.Color
 
 private val Light = lightColorScheme(
@@ -21,5 +24,16 @@ private val Dark = darkColorScheme(
 /** Light by default; follows the system dark setting. System font everywhere (Material defaults). */
 @Composable
 fun BudsTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
+    val scheme = if (dark) Dark else Light
+    // Everything is a touch larger than stock: the earlier sizes read too small on big, dense phones.
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(d.density * UI_SCALE, d.fontScale * TEXT_SCALE)) {
+        MaterialTheme(colorScheme = scheme) {
+            // Default text colour follows the theme (unset, it was black and vanished in dark mode).
+            CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
+        }
+    }
 }
+
+private const val UI_SCALE = 1.06f
+private const val TEXT_SCALE = 1.12f

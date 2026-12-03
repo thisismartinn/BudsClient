@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.budsclient.BudsState
 import app.budsclient.Link
+import app.budsclient.protocol.EqPreset
 import app.budsclient.protocol.Model
 import app.budsclient.protocol.NoiseControlMode
 
@@ -33,7 +34,7 @@ private fun drawableFor(ctx: android.content.Context, model: Model?, side: Strin
 }
 
 @Composable
-fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoiseControl: (NoiseControlMode) -> Unit, onOpenNoise: () -> Unit, onChangeDevice: () -> Unit, onAddDevice: () -> Unit) {
+fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoiseControl: (NoiseControlMode) -> Unit, onOpen: (String) -> Unit, onChangeDevice: () -> Unit, onAddDevice: () -> Unit) {
     val ctx = LocalContext.current
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding(),
@@ -59,13 +60,18 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
             Battery("L", state.batteryL); Battery("R", state.batteryR); Battery("Case", state.batteryCase)
         }
-        NoiseCard(state.noiseControl, enabled = state.link == Link.Connected, onSelect = onNoiseControl, onOpen = onOpenNoise)
+        NoiseCard(state.noiseControl, enabled = state.link == Link.Connected, onSelect = onNoiseControl, onOpen = { onOpen("noise") })
+        val eq = eqOf(state)
+        val e = state.ext
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile("Equalizer", "Coming soon", Modifier.weight(1f)); Tile("Touch controls", "Coming soon", Modifier.weight(1f))
+            Tile("Equalizer", eq?.let { (on, p) -> if (on) EqPreset.entries.first { it.id == p }.label else "Off" } ?: "–", Modifier.weight(1f)) { onOpen("eq") }
+            Tile("Touch controls", e?.let { if (it.touchpadLock) "Blocked" else "${it.touchpadOptionL.label} · ${it.touchpadOptionR.label}" } ?: "–", Modifier.weight(1f)) { onOpen("touch") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile("Find my earbuds", "Coming soon", Modifier.weight(1f)); Tile("Advanced", "Coming soon", Modifier.weight(1f))
+            Tile("Find my earbuds", if (state.finding) "Beeping…" else "Make them beep", Modifier.weight(1f)) { onOpen("find") }
+            Tile("Advanced", "Calls, connection", Modifier.weight(1f)) { onOpen("advanced") }
         }
+        Tile("About earbuds", "Firmware, fit test, reset", Modifier.fillMaxWidth()) { onOpen("system") }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -116,10 +122,10 @@ private fun statusLine(s: BudsState) = when {
     }
 }
 
-@Composable private fun Tile(title: String, subtitle: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(14.dp).heightIn(min = 84.dp), verticalArrangement = Arrangement.Bottom) {
+@Composable private fun Tile(title: String, subtitle: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick).padding(14.dp).heightIn(min = 84.dp), verticalArrangement = Arrangement.Bottom) {
         Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-        Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
