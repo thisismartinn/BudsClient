@@ -14,6 +14,7 @@ final class BudsConnection: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
     @Published private(set) var deviceName = "Galaxy Buds"
     @Published private(set) var status = BudsDeviceStatus()
     @Published private(set) var updatedAt: Date?
+    @Published private(set) var isFinding = false
 
     /// Service UUID used by Buds Live and newer.
     private static let serviceUUID: [UInt8] = [
@@ -49,6 +50,7 @@ final class BudsConnection: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
     }
 
     func disconnect() {
+        if isFinding { setFinding(false) }
         channel?.close()
         channel = nil
         state = .idle
@@ -85,6 +87,19 @@ final class BudsConnection: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
         if !send(Spp.encode(.noiseControls, payload: [mode.rawValue])) { status.noiseControl = previous }
     }
 
+    func setEqualizer(_ preset: EqualizerPreset?) {
+        let previous = (status.equalizer, status.isEqualizerKnown)
+        status.equalizer = preset
+        status.isEqualizerKnown = true
+        if !send(Spp.encode(.equalizer, payload: [preset?.wireValue ?? 0])) {
+            (status.equalizer, status.isEqualizerKnown) = previous
+        }
+    }
+
+    func setFinding(_ on: Bool) {
+        if send(Spp.encode(on ? .findMyEarbudsStart : .findMyEarbudsStop)) { isFinding = on }
+    }
+
     @discardableResult
     private func send(_ bytes: [UInt8]) -> Bool {
         guard let channel, state == .connected else { return false }
@@ -116,6 +131,7 @@ final class BudsConnection: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
     func rfcommChannelClosed(_ rfcommChannel: IOBluetoothRFCOMMChannel!) {
         DispatchQueue.main.async {
             self.channel = nil
+            self.isFinding = false
             self.state = .idle
         }
     }

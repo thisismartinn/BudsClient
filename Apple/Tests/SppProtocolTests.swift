@@ -48,4 +48,17 @@ final class SppProtocolTests: XCTestCase {
         XCTAssertTrue(s.apply(SppFrame(id: 119, payload: [2])))
         XCTAssertEqual(s.noiseControl, .ambientSound)
     }
+
+    func testExtendedStatusReadsEqualizerAndNoiseControl() {
+        var payload = [UInt8](repeating: 0, count: 14)
+        payload[2] = 90; payload[3] = 80; payload[7] = 50
+        payload[9] = 3      // Dynamic
+        payload[12] = 1     // noise cancelling
+        var s = BudsDeviceStatus()
+        XCTAssertTrue(s.apply(SppFrame(id: 97, payload: payload)))
+        XCTAssertEqual(s.leftBattery, 90)
+        XCTAssertEqual(s.equalizer, .dynamic)
+        XCTAssertEqual(s.noiseControl, .noiseCancelling)
+        XCTAssertEqual(EqualizerPreset.dynamic.wireValue, 3)
+    }
 }

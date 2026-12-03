@@ -11,6 +11,9 @@ enum SppMsgId: UInt8 {
     case managerInfo = 136
     case noiseControlsUpdate = 119
     case noiseControls = 120
+    case equalizer = 134
+    case findMyEarbudsStart = 160
+    case findMyEarbudsStop = 161
 }
 
 struct SppFrame: Equatable {
@@ -95,6 +98,22 @@ enum NoiseControlMode: UInt8, CaseIterable, Identifiable {
     }
 }
 
+enum EqualizerPreset: UInt8, CaseIterable, Identifiable {
+    case bassBoost = 0, soft, dynamic, clear, trebleBoost
+    var id: UInt8 { rawValue }
+    var title: String {
+        switch self {
+        case .bassBoost: return "Bass boost"
+        case .soft: return "Soft"
+        case .dynamic: return "Dynamic"
+        case .clear: return "Clear"
+        case .trebleBoost: return "Treble boost"
+        }
+    }
+    /// Wire value: 0 means off, otherwise preset + 1.
+    var wireValue: UInt8 { rawValue + 1 }
+}
+
 /// What the Buds report in their status messages (Buds2 Pro layout).
 struct BudsDeviceStatus: Equatable {
     var leftBattery: Int?
@@ -105,6 +124,9 @@ struct BudsDeviceStatus: Equatable {
     var isRightCharging = false
     var isCaseCharging = false
     var noiseControl: NoiseControlMode?
+    /// nil = off
+    var equalizer: EqualizerPreset?
+    var isEqualizerKnown = false
 
     private static func percent(_ v: UInt8) -> Int? { v <= 100 ? Int(v) : nil }
 
@@ -125,6 +147,10 @@ struct BudsDeviceStatus: Equatable {
             leftBattery = Self.percent(p[2]); rightBattery = Self.percent(p[3]); caseBattery = Self.percent(p[7])
             applyPlacement(p[6])
             if p.count > 12 { noiseControl = NoiseControlMode(rawValue: p[12]) }
+            if p.count > 9 {
+                isEqualizerKnown = true
+                equalizer = p[9] == 0 ? nil : EqualizerPreset(rawValue: p[9] - 1)
+            }
             return true
         case .noiseControlsUpdate where p.count >= 1:
             noiseControl = NoiseControlMode(rawValue: p[0])
