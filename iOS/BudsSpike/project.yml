@@ -10,7 +10,15 @@ targets:
   BudsSpike:
     type: application
     platform: iOS
-    sources: [Sources]
+    sources: [Sources, Shared]
+    dependencies:
+      - target: BudsSpikeWidget
+        embed: true
+    entitlements:
+      path: BudsSpike.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.example.budsspike.shared
     info:
       path: Info.plist
       properties:
@@ -24,3 +32,24 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.budsspike
         GENERATE_INFOPLIST_FILE: NO
+
+  BudsSpikeWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared]
+    entitlements:
+      path: Widget/BudsSpikeWidget.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.example.budsspike.shared
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Buds Widget
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.budsspike.widget
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES

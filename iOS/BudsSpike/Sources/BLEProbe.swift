@@ -16,13 +16,33 @@ final class BLEProbe: NSObject, ObservableObject, CBCentralManagerDelegate, CBPe
         }
     }
 
+    struct BudsLiveState {
+        let id: UUID
+        var name: String
+        var rssi: Int
+        var seen: Date
+        var beacon: BudsBeacon
+        var changedIndices: Set<Int>
+    }
+
+    struct BeaconHistoryItem: Identifiable {
+        let id = UUID()
+        let time: Date
+        let text: String
+        let isMarker: Bool
+    }
+
     @Published var state = "unknown"
     @Published var scanning = false
     @Published var found: [UUID: Found] = [:]
     @Published var allowDuplicates = true
+    @Published var latestBuds: BudsLiveState?
+    @Published var beaconHistory: [BeaconHistoryItem] = []
 
     private var central: CBCentralManager!
     private var peripherals: [UUID: CBPeripheral] = [:]
+    private var lastBudsBytes: [UInt8]?
+    private var didAutoStartScan = false
 
     override init() {
         super.init()
@@ -65,6 +85,13 @@ final class BLEProbe: NSObject, ObservableObject, CBCentralManagerDelegate, CBPe
         }
     }
 
+    func markEvent(_ label: String) {
+        let item = BeaconHistoryItem(time: Date(), text: "MARK: \(label)", isMarker: true)
+        beaconHistory.insert(item, at: 0)
+        if beaconHistory.count > 40 { beaconHistory.removeLast(beaconHistory.count - 40) }
+        LogStore.shared.add("mark", label)
+    }
+
     func connect(_ id: UUID) {
         guard let p = peripherals[id] else { return }
         LogStore.shared.add("ble", "connecting to \(p.name ?? "(unnamed)")")
@@ -76,6 +103,10 @@ final class BLEProbe: NSObject, ObservableObject, CBCentralManagerDelegate, CBPe
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         state = Self.name(central.state)
         LogStore.shared.add("ble", "central state: \(state)")
+        if central.state == .poweredOn, !scanning, !didAutoStartScan {
+            didAutoStartScan = true
+            toggleScan()
+        }
     }
 
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
@@ -86,11 +117,14 @@ final class BLEProbe: NSObject, ObservableObject, CBCentralManagerDelegate, CBPe
         let name = peripheral.name ?? local ?? "(unnamed)"
         var parts: [String] = []
         var company: UInt16?
+        var mfrPayload: Data?
 
         if let m = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data, m.count >= 2 {
             let c = UInt16(m[m.startIndex]) | (UInt16(m[m.startIndex + 1]) << 8)
             company = c
-            parts.append("mfr \(String(format: "%04X", c)): \(m.dropFirst(2).hex)")
+            let payload = Data(m.dropFirst(2))
+            mfrPayload = payload
+            parts.append("mfr \(String(format: "%04X", c)): \(payload.hex)")
         }
         if let uuids = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID], !uuids.isEmpty {
             parts.append("svc " + uuids.map(\.uuidString).joined(separator: ","))
@@ -106,10 +140,36 @@ final class BLEProbe: NSObject, ObservableObject, CBCentralManagerDelegate, CBPe
         }
 
         let adv = parts.joined(separator: " | ")
+        let now = Date()
         let entry = Found(id: peripheral.identifier, name: name, rssi: RSSI.intValue, adv: adv,
-                          company: company, seen: Date())
+                          company: company, seen: now)
         let old = found[peripheral.identifier]
         found[peripheral.identifier] = entry
+
+        if company == 0x0075, let mfrPayload, let beacon = BudsBeacon.parse(manufacturerPayload: mfrPayload) {
+            let changed = beacon.changedIndices(from: lastBudsBytes)
+            let isNewPayload = (lastBudsBytes == nil) || !changed.isEmpty
+            // Prefer keeping extended 37-byte telemetry visible if a 24-byte base frame arrives immediately after
+            let shouldUpdateLive = beacon.hasExtendedTail || latestBuds == nil || !(latestBuds?.beacon.hasExtendedTail ?? false)
+            if shouldUpdateLive {
+                latestBuds = BudsLiveState(
+                    id: peripheral.identifier,
+                    name: name,
+                    rssi: RSSI.intValue,
+                    seen: now,
+                    beacon: beacon,
+                    changedIndices: isNewPayload ? changed : (latestBuds?.changedIndices ?? [])
+                )
+            }
+            if isNewPayload && beacon.hasExtendedTail {
+                let diff = beacon.diffSummary(from: lastBudsBytes)
+                lastBudsBytes = beacon.rawBytes
+                beaconHistory.insert(BeaconHistoryItem(time: now, text: diff, isMarker: false), at: 0)
+                if beaconHistory.count > 40 { beaconHistory.removeLast(beaconHistory.count - 40) }
+            } else if lastBudsBytes == nil {
+                lastBudsBytes = beacon.rawBytes
+            }
+        }
 
         if old == nil {
             if entry.isInteresting || !allowDuplicates {
