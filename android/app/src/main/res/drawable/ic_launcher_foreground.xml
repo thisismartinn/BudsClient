@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Galaxy Buds2 Pro silhouette, filled. 108dp adaptive canvas, artwork inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Ear tip, behind the body, with one line showing its layered silicone -->
+    <group android:rotation="-35" android:pivotX="63" android:pivotY="67">
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M54,67 a9,11 0 1,0 18,0 a9,11 0 1,0 -18,0 Z" />
+        <path android:strokeColor="#FF9E00" android:strokeWidth="1.6" android:strokeLineCap="round"
+            android:pathData="M56.5,72.5 a7,8 0 0,0 13,-2" />
+    </group>
+    <!-- Body, outlined in the background colour so it separates from the tip -->
+    <group android:rotation="-28" android:pivotX="52" android:pivotY="50">
+        <path android:fillColor="#FFFFFF" android:strokeColor="#FF9E00" android:strokeWidth="2.5"
+            android:pathData="M36,50 a16,21 0 1,0 32,0 a16,21 0 1,0 -32,0 Z" />
+        <path android:fillColor="#FFC56B"
+            android:pathData="M48.6,33.5 a3,1.4 0 1,0 6,0 a3,1.4 0 1,0 -6,0 Z" />
+        <path android:fillColor="#FF9E00"
+            android:pathData="M41.4,56.8 a2.1,2.1 0 1,0 4.2,0 a2.1,2.1 0 1,0 -4.2,0 Z" />
+    </group>
+</vector>
