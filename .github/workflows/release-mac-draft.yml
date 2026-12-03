@@ -1,0 +1,61 @@
+name: Mac draft release
+
+# Builds the Mac app (ad-hoc signed, no Apple developer account) and attaches it to a draft release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: Apple
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: brew install xcodegen
+      - run: xcodegen
+
+      - name: Build (ad-hoc signed)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project BudsClient.xcodeproj \
+            -scheme BudsClientMac \
+            -destination 'generic/platform=macOS' \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGNING_REQUIRED=YES \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_ENTITLEMENTS= \
+            | tee build.log | (command -v xcpretty >/dev/null && xcpretty || cat)
+
+      - name: Zip the app
+        run: |
+          ditto -c -k --keepParent "build/Build/Products/Release/Buds Client.app" BudsClient-mac.zip
+          ls -lh BudsClient-mac.zip
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "mac-build-${{ github.run_number }}" BudsClient-mac.zip \
+            --draft \
+            --target "${{ github.sha }}" \
+            --title "Buds Client for Mac (build ${{ github.run_number }})" \
+            --notes "Unsigned preview build of the Mac app from commit ${GITHUB_SHA::7}.
+
+          macOS will block it on first launch. Right-click the app, choose Open, then confirm. Pair your Buds in System Settings first and close other Galaxy Buds apps.
+
+          The widget won't show data in this build, because sharing needs your own signing. Build from source in Xcode for that."
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-build-log
+          path: Apple/build.log
