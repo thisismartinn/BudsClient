@@ -41,8 +41,13 @@ struct BudsBeacon: Equatable {
         }
 
         let hasTail = bytes.count >= 37
-        let flags = hasTail ? bytes[36] : nil
-        let lidClosed = flags.map { ($0 & 0x08) != 0 } ?? ((bytes[9] & 0x80) != 0)
+        let flags: UInt8? = hasTail ? bytes[36] : nil
+        let lidClosed: Bool
+        if let flags {
+            lidClosed = (flags & 0x08) != 0
+        } else {
+            lidClosed = (bytes[9] & 0x80) != 0
+        }
 
         return BudsBeacon(
             rawBytes: bytes,

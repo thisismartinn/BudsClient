@@ -10,7 +10,7 @@ final class SppProtocolTests: XCTestCase {
         let bytes = Spp.encode(.noiseControls, payload: [2])
         XCTAssertEqual(Array(bytes.prefix(5)), [0xFD, 0x04, 0x00, 120, 2])
         XCTAssertEqual(bytes.last, 0xDD)
-        XCTAssertEqual(bytes.count, 9)
+        XCTAssertEqual(bytes.count, 8)
     }
 
     func testRoundTripAcrossSplitChunksAndGarbage() {

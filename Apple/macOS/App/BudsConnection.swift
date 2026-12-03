@@ -60,7 +60,7 @@ final class BudsConnection: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
 
     private func openChannel(on device: IOBluetoothDevice) {
         let uuid = Self.serviceUUID.withUnsafeBytes { IOBluetoothSDPUUID(bytes: $0.baseAddress, length: 16) }
-        guard let uuid, let record = device.getServiceRecord(for: uuid) else {
+        guard let record = device.getServiceRecord(for: uuid) else {
             state = .failed("These Buds don't offer the control service. Is another app connected to them?")
             return
         }
