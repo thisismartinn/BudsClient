@@ -60,8 +60,10 @@ jobs:
           short="${GITHUB_SHA::7}"
           tag="android-native-${GITHUB_RUN_NUMBER}-${short}"
           apk="android/app/build/outputs/apk/release/app-release.apk"
-          cp "$apk" "${APK_NAME}-${short}.apk"
-          gh release create "$tag" "${APK_NAME}-${short}.apk" \
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts)
+          cp "$apk" "${APK_NAME}-${version}-${short}.apk"
+          { cat android/RELEASE_NOTES.md; printf '\n---\nBuild %s from `%s`, signed with %s.\n' "$GITHUB_RUN_NUMBER" "$short" "$SIGNED_WITH"; } > notes.md
+          gh release create "$tag" "${APK_NAME}-${version}-${short}.apk" \
             --draft --target "$GITHUB_SHA" \
-            --title "Android native build ${GITHUB_RUN_NUMBER} (${short})" \
-            --notes "Automated build of ${GITHUB_SHA} from ${GITHUB_REF_NAME}. Signed with ${SIGNED_WITH}."
+            --title "BudsConnect ${version} (build ${GITHUB_RUN_NUMBER})" \
+            --notes-file notes.md

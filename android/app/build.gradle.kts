@@ -11,8 +11,8 @@ android {
         applicationId = "app.budsclient"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1  // always increases on CI
+        versionName = "1.0.0"
         manifestPlaceholders["appLabel"] = "Galaxy Buds"
         resourceConfigurations += "en"   // keep the APK small until translations are ported
     }
