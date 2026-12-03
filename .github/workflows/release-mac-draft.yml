@@ -1,8 +1,13 @@
 name: Mac draft release
 
 # Builds the Mac app (ad-hoc signed, no Apple developer account) and attaches it to a draft release.
+# workflow_dispatch only shows up in the Actions tab once this file is on the default branch.
+# Until then, pushing a change to this file (or re-running a run) builds a new draft.
 on:
   workflow_dispatch:
+  push:
+    branches: [mac-client]
+    paths: ['.github/workflows/release-mac-draft.yml']
 
 permissions:
   contents: write
