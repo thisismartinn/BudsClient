@@ -1,0 +1,52 @@
+name: Android native build
+
+on:
+  push:
+    branches: [android-native-client]
+    paths: ['android/**', '.github/workflows/android-native.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed to create the draft release
+
+concurrency:
+  group: android-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Unit tests (protocol)
+        working-directory: android
+        run: gradle --no-daemon :protocol:test
+
+      - name: Build release APK
+        working-directory: android
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Publish APK to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          short="${GITHUB_SHA::7}"
+          tag="android-native-${GITHUB_RUN_NUMBER}-${short}"
+          apk="android/app/build/outputs/apk/release/app-release.apk"
+          cp "$apk" "BudsClient-android-${short}.apk"
+          gh release create "$tag" "BudsClient-android-${short}.apk" \
+            --draft --target "$GITHUB_SHA" \
+            --title "Android native build ${GITHUB_RUN_NUMBER} (${short})" \
+            --notes "Automated build of ${GITHUB_SHA} from ${GITHUB_REF_NAME}. Signed with the debug key, for testing only."

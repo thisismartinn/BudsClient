@@ -1,0 +1,57 @@
+package app.budsclient
+
+import android.os.Build
+import app.budsclient.protocol.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+
+/** Single source of truth shared by the service (writer) and the UI (reader). */
+object BudsRepository {
+    private val _state = MutableStateFlow(BudsState())
+    val state: StateFlow<BudsState> = _state
+
+    /** Set by the active connection; messages are queued and written off the main thread. */
+    @Volatile var sender: ((SppMessage) -> Unit)? = null
+    private var managerInfoSent = false
+
+    fun send(msg: SppMessage) { sender?.invoke(msg) }
+
+    fun setNoiseControl(mode: NoiseControlMode) {
+        _state.update { it.copy(noiseControl = mode) } // optimistic; corrected by the device's update
+        send(Requests.setNoiseControl(mode))
+    }
+
+    fun onLink(link: Link, name: String = "", spec: DeviceSpec? = null, message: String? = null) {
+        if (link != Link.Connected) managerInfoSent = false
+        _state.update {
+            if (link == Link.Idle || link == Link.Connecting && spec == null) it.copy(link = link, message = message)
+            else BudsState(link = link, model = spec?.model, deviceName = name, message = message)
+        }
+    }
+
+    fun onMessage(msg: SppMessage, spec: DeviceSpec) {
+        try {
+            when (msg.id) {
+                MsgId.STATUS_UPDATED -> StatusUpdate.decode(msg, spec).let { s ->
+                    _state.update { it.copy(batteryL = s.batteryL, batteryR = s.batteryR, batteryCase = s.batteryCase.takeIf { c -> c > 0 } ?: it.batteryCase,
+                        placementL = s.placementL, placementR = s.placementR) }
+                }
+                MsgId.EXTENDED_STATUS_UPDATED -> {
+                    val s = ExtendedStatus.decode(msg, spec)
+                    _state.update { it.copy(batteryL = s.batteryL, batteryR = s.batteryR, batteryCase = s.batteryCase,
+                        placementL = s.placementL, placementR = s.placementR,
+                        noiseControl = s.noiseControl ?: it.noiseControl, equalizerMode = s.equalizerMode ?: it.equalizerMode) }
+                    if (!managerInfoSent) { managerInfoSent = true; send(ManagerInfo.message(Build.VERSION.SDK_INT)) }
+                }
+                MsgId.NOISE_CONTROLS_UPDATE -> {
+                    val m = NoiseControlUpdate.decode(msg).mode
+                    _state.update { it.copy(noiseControl = m) }
+                }
+                else -> Unit
+            }
+        } catch (e: InvalidPacketException) {
+            // A malformed message must never take the connection down; drop it.
+        }
+    }
+}

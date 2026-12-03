@@ -69,3 +69,41 @@ object Requests {
     fun findMyEarbudsStart() = SppMessage(MsgId.FIND_MY_EARBUDS_START)
     fun findMyEarbudsStop() = SppMessage(MsgId.FIND_MY_EARBUDS_STOP)
 }
+
+/**
+ * Partial port of ExtendedStatusUpdateDecoder: the fields every model from Buds Live upward shares
+ * (battery, placement, EQ preset, noise control). Older models (Buds, Buds+) only fill batteries/placement.
+ */
+data class ExtendedStatus(
+    val revision: Int,
+    val batteryL: Int,
+    val batteryR: Int,
+    val batteryCase: Int,
+    val placementL: Placement,
+    val placementR: Placement,
+    val equalizerMode: Int?,
+    val noiseControl: NoiseControlMode?,
+) {
+    companion object {
+        fun decode(msg: SppMessage, spec: DeviceSpec): ExtendedStatus {
+            val p = msg.payload.map { it.toInt() and 0xFF }
+            fun need(n: Int) { if (p.size < n) throw InvalidPacketException(InvalidPacketException.Code.OutOfRange, "extended status too short") }
+            need(7)
+            if (spec.model == Model.Buds) return ExtendedStatus(p[0], p[2], p[3], 0, Placement.Idle, Placement.Idle, null, null)
+            need(8)
+            val l = Placement.from((p[6] and 0xF0) shr 4); val r = Placement.from(p[6] and 0x0F)
+            val newer = spec.model != Model.BudsPlus
+            if (newer) need(13)
+            return ExtendedStatus(
+                p[0], p[2], p[3], p[7], l, r,
+                if (newer) p[9] else null,
+                if (newer && spec.model != Model.BudsLive) NoiseControlMode.from(p[12]) else null,
+            )
+        }
+    }
+}
+
+object ManagerInfo {
+    /** Reply the official app sends after the first extended status: [1, Samsung client type, SDK int]. */
+    fun message(sdkInt: Int) = SppMessage(MsgId.MANAGER_INFO, MsgType.Request, byteArrayOf(1, 1, sdkInt.toByte()))
+}

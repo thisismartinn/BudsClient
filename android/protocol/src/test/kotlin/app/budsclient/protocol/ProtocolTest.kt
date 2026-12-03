@@ -80,3 +80,14 @@ class MessagesTest {
         assertContentEquals(byteArrayOf(1), Requests.setNoiseControl(NoiseControlMode.NoiseReduction).payload)
     }
 }
+
+class ExtendedStatusTest {
+    @Test fun buds2ProNoiseControl() {
+        val spec = DeviceSpecs.byModel(Model.Buds2Pro)!!
+        val p = ByteArray(24); p[0] = 5; p[2] = 90; p[3] = 88; p[6] = 0x11; p[7] = 40; p[9] = 3; p[12] = 2
+        val s = ExtendedStatus.decode(SppMessage(MsgId.EXTENDED_STATUS_UPDATED, payload = p), spec)
+        assertEquals(90, s.batteryL); assertEquals(40, s.batteryCase); assertEquals(NoiseControlMode.AmbientSound, s.noiseControl)
+        assertEquals(Placement.Wearing, s.placementL)
+        assertContentEquals(byteArrayOf(1, 1, 34), ManagerInfo.message(34).payload)
+    }
+}
