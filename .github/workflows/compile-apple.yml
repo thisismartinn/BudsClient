@@ -1,0 +1,43 @@
+name: Compile Apple app
+
+on:
+  push:
+    branches: ['**']
+    paths: ['Apple/**', '.github/workflows/compile-apple.yml']
+  pull_request:
+    paths: ['Apple/**', '.github/workflows/compile-apple.yml']
+  workflow_dispatch:
+
+jobs:
+  ios:
+    name: iOS app and widget
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: Apple
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen
+
+      - name: Build (iOS Simulator, unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project BudsClient.xcodeproj \
+            -scheme BudsClient \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee build.log | (command -v xcpretty >/dev/null && xcpretty || cat)
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: Apple/build.log
