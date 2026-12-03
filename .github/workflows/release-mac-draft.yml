@@ -64,3 +64,4 @@ jobs:
         with:
           name: release-build-log
           path: Apple/build.log
+# build trigger
