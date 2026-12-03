@@ -20,9 +20,11 @@ class BudsConnection(private val adapter: BluetoothAdapter, private val device: 
         var backoff = 1_000L
         while (isActive) {
             BudsRepository.onLink(Link.Connecting, message = null)
-            val socket = runCatching { connect() }.getOrNull()
+            val result = connect()
+            val socket = result.getOrNull()
             if (socket == null) {
-                BudsRepository.onLink(Link.Idle, message = "Can't reach ${device.name}. Retrying…")
+                val reason = result.exceptionOrNull()?.message?.take(80).orEmpty()
+                BudsRepository.onLink(Link.Idle, message = "Can't reach ${device.name ?: spec.baseName}. $HINT${if (reason.isNotEmpty()) " ($reason)" else ""}")
                 delay(backoff); backoff = (backoff * 2).coerceAtMost(30_000L); continue
             }
             backoff = 1_000L
@@ -34,9 +36,24 @@ class BudsConnection(private val adapter: BluetoothAdapter, private val device: 
         }
     }
 
-    private suspend fun connect(): BluetoothSocket = withContext(Dispatchers.IO) {
+    /**
+     * Tries the earbuds' own service UUID first, then the other known SPP UUIDs, each as a secure and an
+     * insecure socket. Returns the first that connects, or the last error so the UI can show why.
+     */
+    private suspend fun connect(): Result<BluetoothSocket> = withContext(Dispatchers.IO) {
         adapter.cancelDiscovery() // an active scan makes connect() slow and flaky
-        device.createRfcommSocketToServiceRecord(spec.serviceUuid).also { it.connect() }
+        runCatching { device.fetchUuidsWithSdp() }  // refresh a stale SDP cache after firmware updates / renames
+        val advertised = device.uuids?.map { it.uuid }.orEmpty()
+        val candidates = (listOf(spec.serviceUuid) + listOf(Uuids.SppNew, Uuids.SppStandard, Uuids.SppLegacy).filter { it in advertised }).distinct()
+        var last: Throwable? = null
+        for (uuid in candidates) for (secure in listOf(true, false)) {
+            val s = runCatching {
+                if (secure) device.createRfcommSocketToServiceRecord(uuid) else device.createInsecureRfcommSocketToServiceRecord(uuid)
+            }.getOrElse { last = it; null } ?: continue
+            try { s.connect(); return@withContext Result.success(s) }
+            catch (e: IOException) { last = e; runCatching { s.close() }; if (!isActive) break }
+        }
+        Result.failure(last ?: IOException("no socket"))
     }
 
     private suspend fun session(socket: BluetoothSocket) = coroutineScope {
@@ -55,5 +72,9 @@ class BudsConnection(private val adapter: BluetoothAdapter, private val device: 
                 }
             }
         } finally { outbox.close(); writer.cancel() }
+    }
+
+    private companion object {
+        const val HINT = "Connect the earbuds to this phone first and close Galaxy Wearable."
     }
 }
