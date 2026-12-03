@@ -47,6 +47,6 @@ fun SetupScreen(paired: List<Paired>, onPick: (String, Model) -> Unit, onBack: (
 private fun Row(title: String, subtitle: String, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick).padding(16.dp)) {
         Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        if (subtitle.isNotEmpty()) Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (subtitle.isNotEmpty()) Text(subtitle, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

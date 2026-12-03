@@ -48,12 +48,9 @@ private fun drawableFor(ctx: android.content.Context, model: Model?, side: Strin
 @Composable
 fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoiseControl: (NoiseControlMode) -> Unit, onOpen: (String) -> Unit, onChangeDevice: () -> Unit, onAddDevice: () -> Unit, onReconnect: () -> Unit) {
     val ctx = LocalContext.current
-    Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+        // Header stays pinned while the page scrolls underneath.
+        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             DeviceChip(connected = state.link == Link.Connected, onClick = onChangeDevice)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (state.link == Link.Connected && state.supports(app.budsclient.protocol.Feature.Rename))
@@ -63,6 +60,10 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
                     contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, "Pair new earbuds", Modifier.size(22.dp)) }
             }
         }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         val connected = state.link == Link.Connected
         // Disconnected: the illustration fades back and everything that needs the earbuds is hidden.
         val budsAlpha by animateFloatAsState(if (connected) 1f else 0.3f, tween(400), label = "buds")
@@ -73,7 +74,7 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
             }
         }
         Text(state.deviceName.ifEmpty { "Galaxy Buds" }, Modifier.fillMaxWidth().padding(top = 8.dp), fontSize = 24.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center)
-        Text(statusLine(state), Modifier.fillMaxWidth(), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text(statusLine(state), Modifier.fillMaxWidth(), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (lastCrash.isNotEmpty()) DiagPanel("The app crashed last time. Please send this:\n$lastCrash")
         AnimatedVisibility(!connected, enter = fadeIn(tween(300)), exit = fadeOut(tween(200))) {
             Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -105,6 +106,7 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
         }
         if (state.link != Link.Connected) ConnectionLog()
         Spacer(Modifier.height(24.dp))
+    }
     }
 }
 
@@ -142,7 +144,7 @@ private fun statusLine(s: BudsState) = when {
     Column(Modifier.width(72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         val low = percent != null && percent <= 15
         Box(Modifier.fillMaxWidth().height(2.dp).background(if (low) androidx.compose.ui.graphics.Color(0xFFF5A524) else MaterialTheme.colorScheme.onBackground))
-        Text("$label ${percent?.let { "$it%" } ?: "–"}", Modifier.padding(top = 6.dp), fontSize = 12.sp)
+        Text("$label ${percent?.let { "$it%" } ?: "–"}", Modifier.padding(top = 6.dp), fontSize = 14.sp)
     }
 }
 
@@ -165,7 +167,7 @@ private fun statusLine(s: BudsState) = when {
             contentAlignment = Alignment.Center) {
             Icon(mode.icon, null, Modifier.size(24.dp), tint = if (selected) cs.onPrimary else cs.onSurface.copy(alpha = if (enabled) 1f else .4f))
         }
-        Text(mode.label, Modifier.padding(top = 6.dp), fontSize = 11.sp, textAlign = TextAlign.Center, color = if (selected) cs.onSurface else cs.onSurfaceVariant)
+        Text(mode.label, Modifier.padding(top = 6.dp), fontSize = 13.sp, textAlign = TextAlign.Center, color = if (selected) cs.onSurface else cs.onSurfaceVariant)
     }
 }
 
@@ -173,8 +175,8 @@ private fun statusLine(s: BudsState) = when {
     Column(modifier.heightIn(min = 108.dp).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick).padding(14.dp)) {
         Icon(icon, null, Modifier.size(22.dp))
         Spacer(Modifier.weight(1f).heightIn(min = 12.dp))
-        Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-        Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
