@@ -51,5 +51,5 @@ private val TightType = Typography().run {
         labelLarge.t(), labelMedium.t(), labelSmall.t())
 }
 
-private const val UI_SCALE = 1.0f
-private const val TEXT_SCALE = 1.06f
+private const val UI_SCALE = 1.03f
+private const val TEXT_SCALE = 1.03f

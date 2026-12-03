@@ -107,8 +107,6 @@ class BudsConnection(private val adapter: BluetoothAdapter, private val device: 
             BudsRepository.altMode.first { !it }; return
         }
         try {
-            delay(150) // the original waits this long before talking on the new channel
-            BudsRepository.onAlt(connected = true)
             session(socket, alternative = true)
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { }
@@ -120,6 +118,8 @@ class BudsConnection(private val adapter: BluetoothAdapter, private val device: 
         val outbox = Channel<ByteArray>(Channel.UNLIMITED)
         val sender: (SppMessage) -> Unit = { outbox.trySend(it.encode(spec, alternative)) }
         if (alternative) BudsRepository.altSender = sender else BudsRepository.sender = sender
+        // Rename channel: the original waits 150 ms after connecting, then asks for the name. The sender must exist first.
+        if (alternative) launch { delay(150); BudsRepository.onAlt(connected = true) }
         // Switching channel (entering/leaving rename) ends this session by closing the socket, which unblocks read().
         val watcher = launch { BudsRepository.altMode.first { it != alternative }; runCatching { socket.close() } }
         val restartAt = BudsRepository.restart.value

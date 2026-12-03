@@ -98,8 +98,11 @@ fun ConfirmRow(title: String, subtitle: String, confirmText: String, onConfirm: 
 /** Single-choice row with a radio dot on the right; used for presets and touch actions. */
 @Composable
 fun PickRow(title: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else .45f))
-        RadioButton(selected = selected, onClick = onClick, enabled = enabled)
+    // Same rhythm as the switch rows: the radio's 48dp touch target is dropped (the whole row is clickable).
+    Row(Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else .45f))
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+            RadioButton(selected = selected, onClick = null, enabled = enabled, modifier = Modifier.size(22.dp))
+        }
     }
 }

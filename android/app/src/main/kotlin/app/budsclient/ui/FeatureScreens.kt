@@ -321,26 +321,27 @@ fun TouchScreen(state: BudsState, onBack: () -> Unit) = SubScreen("Touch control
             else cycleOf(e.noiseControlTouchAnc, e.noiseControlTouchAmbient, false, e.noiseControlTouchOff)
         val right = if (dual) cycleOf(e.noiseControlTouchAnc, e.noiseControlTouchAmbient, e.noiseControlTouchAdaptive, e.noiseControlTouchOff) else left
         val holdOn = on && (!advanced || e.touchHoldOn) && !e.touchpadLock
-        for ((side, isLeft) in listOf("Left" to true, "Right" to false)) {
-            val current = if (isLeft) e.touchpadOptionL else e.touchpadOptionR
-            SectionLabel("Touch and hold · $side")
-            SettingsCard {
-                for (o in options) PickRow(o.label, o == current, holdOn) {
-                    val l = if (isLeft) o else e.touchpadOptionL
-                    val r = if (isLeft) e.touchpadOptionR else o
-                    R.apply(Commands.setTouchOptions(spec, l, r)) { it.copy(touchpadOptionL = l, touchpadOptionR = r) }
-                }
+        var isLeft by remember { mutableStateOf(true) }
+        SectionLabel("Touch and hold")
+        Segmented(listOf(true, false), isLeft, { if (it) "Left earbud" else "Right earbud" }) { isLeft = it }
+        Spacer(Modifier.height(8.dp))
+        val current = if (isLeft) e.touchpadOptionL else e.touchpadOptionR
+        SettingsCard {
+            for (o in options) PickRow(o.label, o == current, holdOn) {
+                val l = if (isLeft) o else e.touchpadOptionL
+                val r = if (isLeft) e.touchpadOptionR else o
+                R.apply(Commands.setTouchOptions(spec, l, r)) { it.copy(touchpadOptionL = l, touchpadOptionR = r) }
             }
-            val showCycle = current == TouchOption.NoiseControl && (dual || isLeft || e.touchpadOptionL != TouchOption.NoiseControl)
-            if (showCycle) {
-                SectionLabel("Switch between · ${if (dual) side else "both"}")
-                SettingsCard {
-                    val mine = if (isLeft || !dual) left else right
-                    for (c in cycleChoices(state)) PickRow(c.label(), c == mine, holdOn) {
-                        val nl = if (isLeft || !dual) c else left
-                        val nr = if (!isLeft || !dual) c else right
-                        R.apply(Commands.touchAndHoldNoiseControls(spec, nl, nr, e.revision)) { withCycle(it, nl, nr, dual) }
-                    }
+        }
+        // Without dual-side support both earbuds share one cycle setting.
+        if (current == TouchOption.NoiseControl) {
+            SectionLabel(if (dual) "Switch between" else "Switch between · both earbuds")
+            SettingsCard {
+                val mine = if (isLeft || !dual) left else right
+                for (c in cycleChoices(state)) PickRow(c.label(), c == mine, holdOn) {
+                    val nl = if (isLeft || !dual) c else left
+                    val nr = if (!isLeft || !dual) c else right
+                    R.apply(Commands.touchAndHoldNoiseControls(spec, nl, nr, e.revision)) { withCycle(it, nl, nr, dual) }
                 }
             }
         }
@@ -419,7 +420,7 @@ fun AdvancedScreen(state: BudsState, onBack: () -> Unit) = SubScreen("Advanced",
 // ---------------------------------------------------------------- System & device info
 
 @Composable
-fun SystemScreen(state: BudsState, onChangeDevice: () -> Unit, onOpen: (String) -> Unit, onBack: () -> Unit) = SubScreen("Earbuds", onBack) {
+fun SystemScreen(state: BudsState, onChangeDevice: () -> Unit, onOpen: (String) -> Unit, onBack: () -> Unit) = SubScreen("About earbuds", onBack) {
     LaunchedEffect(state.connected) { if (state.connected) R.requestInfo() }
     DisposableEffect(Unit) { onDispose { if (R.state.value.fitTestRunning) R.startFitTest(false); R.notice(null) } }
     val on = state.connected
@@ -428,7 +429,8 @@ fun SystemScreen(state: BudsState, onChangeDevice: () -> Unit, onOpen: (String) 
         state.notice?.let { Text(it, Modifier.padding(bottom = 8.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary) }
         SectionLabel("About")
         SettingsCard {
-            ValueRow("Model", state.deviceName.ifEmpty { state.model?.name ?: "–" })
+            ValueRow("Name", state.deviceName.ifEmpty { "–" })
+            ValueRow("Model", state.model?.displayName ?: "–")
             ValueRow("Firmware", i.version?.let { if (it.leftSoftwareVersion == it.rightSoftwareVersion) it.leftSoftwareVersion else "${it.leftSoftwareVersion} / ${it.rightSoftwareVersion}" } ?: "–")
             i.version?.let { ValueRow("Hardware", "${it.leftHardwareVersion} / ${it.rightHardwareVersion}") }
             i.version?.let { ValueRow("Touch firmware", "${it.leftTouchSoftwareVersion} / ${it.rightTouchSoftwareVersion}") }
