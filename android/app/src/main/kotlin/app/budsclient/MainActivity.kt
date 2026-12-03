@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
         // Collected with lifecycle awareness: no recomposition work while the app is in the background.
         val state by BudsRepository.state.collectAsStateWithLifecycle()
         val nav = rememberNavController()
+        val diagnostics by BudsRepository.diagnostics.collectAsStateWithLifecycle()
         val paired by BudsRepository.paired.collectAsStateWithLifecycle()
         val needsSetup by BudsRepository.needsSetup.collectAsStateWithLifecycle()
         LaunchedEffect(needsSetup) { if (needsSetup) nav.navigate("setup") { launchSingleTop = true } }
@@ -57,7 +58,7 @@ class MainActivity : ComponentActivity() {
         }
         NavHost(nav, startDestination = "home") {
             composable("home") {
-                HomeScreen(state, BudsRepository::setNoiseControl, onOpenNoise = { nav.navigate("noise") }, onChangeDevice = { nav.navigate("setup") },
+                HomeScreen(state, diagnostics, BudsRepository::setNoiseControl, onOpenNoise = { nav.navigate("noise") }, onChangeDevice = { nav.navigate("setup") },
                     onAddDevice = { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
             }
             composable("setup") {

@@ -42,17 +42,22 @@ class BudsConnection(private val adapter: BluetoothAdapter, private val device: 
      */
     private suspend fun connect(): Result<BluetoothSocket> = withContext(Dispatchers.IO) {
         adapter.cancelDiscovery() // an active scan makes connect() slow and flaky
-        runCatching { device.fetchUuidsWithSdp() }  // refresh a stale SDP cache after firmware updates / renames
+        if (device.uuids.isNullOrEmpty()) { runCatching { device.fetchUuidsWithSdp() }; delay(1_500) } // only when nothing is cached
         val advertised = device.uuids?.map { it.uuid }.orEmpty()
         val candidates = (listOf(spec.serviceUuid) + listOf(Uuids.SppNew, Uuids.SppStandard, Uuids.SppLegacy).filter { it in advertised }).distinct()
+        val log = StringBuilder()
+        log.append("${device.name} · ${device.address}\nmodel ${spec.model} · bond ${device.bondState} · SDK ${android.os.Build.VERSION.SDK_INT}\n")
+        log.append("advertised: ${advertised.joinToString { it.toString().take(8) }.ifEmpty { "none" }}\n")
         var last: Throwable? = null
         for (uuid in candidates) for (secure in listOf(true, false)) {
+            val tag = "${uuid.toString().take(8)} ${if (secure) "secure" else "insecure"}"
             val s = runCatching {
                 if (secure) device.createRfcommSocketToServiceRecord(uuid) else device.createInsecureRfcommSocketToServiceRecord(uuid)
-            }.getOrElse { last = it; null } ?: continue
-            try { s.connect(); return@withContext Result.success(s) }
-            catch (e: IOException) { last = e; runCatching { s.close() }; if (!isActive) break }
+            }.getOrElse { last = it; log.append("$tag: create failed: ${it.message}\n"); null } ?: continue
+            try { s.connect(); BudsRepository.setDiagnostics(log.append("$tag: connected").toString()); return@withContext Result.success(s) }
+            catch (e: IOException) { last = e; log.append("$tag: ${e.message}\n"); runCatching { s.close() }; delay(400) }
         }
+        BudsRepository.setDiagnostics(log.toString())
         Result.failure(last ?: IOException("no socket"))
     }
 

@@ -15,6 +15,11 @@ object BudsRepository {
     data class Paired(val name: String, val address: String, val guess: Model?)
     private val _paired = MutableStateFlow<List<Paired>>(emptyList())
     val paired: StateFlow<List<Paired>> = _paired
+    private val _diag = MutableStateFlow("")
+    /** Plain-text log of the last connection attempts, shown under the status line so failures can be reported. */
+    val diagnostics: StateFlow<String> = _diag
+    fun setDiagnostics(text: String) { _diag.value = text }
+
     private val _needsSetup = MutableStateFlow(false)
     /** True when no earbuds could be recognised automatically and the user has to pick them. */
     val needsSetup: StateFlow<Boolean> = _needsSetup
