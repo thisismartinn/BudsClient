@@ -4,3 +4,4 @@ Info.plist
 *.entitlements
 .DS_Store
 xcuserdata/
+test.log

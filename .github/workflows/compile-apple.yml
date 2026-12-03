@@ -53,3 +53,28 @@ jobs:
         with:
           name: xcodebuild-log-${{ matrix.log }}
           path: Apple/build-${{ matrix.log }}.log
+
+  test:
+    name: Protocol tests
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: Apple
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen
+      - name: Test
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project BudsClient.xcodeproj \
+            -scheme BudsClientTests \
+            -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO | tee test.log
+      - name: Upload test log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log-tests
+          path: Apple/test.log

@@ -66,3 +66,12 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.budsclient.mac
         PRODUCT_NAME: Buds Client
         GENERATE_INFOPLIST_FILE: NO
+
+  BudsClientTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests, Shared/SppProtocol.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.budsclient.tests
+        GENERATE_INFOPLIST_FILE: YES

@@ -1,0 +1,142 @@
+import Foundation
+
+/// Galaxy Buds "SPP" wire format (modern header, Buds Live and newer), ported from the desktop client.
+///
+///     FD | size lo | size hi + flags | id | payload… | crc lo | crc hi | DD
+///
+/// `size` counts id + payload + crc. The CRC is CRC16-CCITT (XModem) over id + payload.
+enum SppMsgId: UInt8 {
+    case statusUpdated = 96
+    case extendedStatusUpdated = 97
+    case managerInfo = 136
+    case noiseControlsUpdate = 119
+    case noiseControls = 120
+}
+
+struct SppFrame: Equatable {
+    var id: UInt8
+    var payload: [UInt8]
+}
+
+enum Spp {
+    static let som: UInt8 = 0xFD
+    static let eom: UInt8 = 0xDD
+
+    private static let crcTable: [UInt16] = (0..<256).map { i in
+        var crc = UInt16(i) << 8
+        for _ in 0..<8 { crc = (crc & 0x8000) != 0 ? (crc << 1) ^ 0x1021 : crc << 1 }
+        return crc
+    }
+
+    static func crc16(_ bytes: [UInt8]) -> UInt16 {
+        bytes.reduce(UInt16(0)) { crc, b in crcTable[Int(((crc >> 8) ^ UInt16(b)) & 0xFF)] ^ (crc << 8) }
+    }
+
+    /// Encodes a request frame.
+    static func encode(id: UInt8, payload: [UInt8] = []) -> [UInt8] {
+        let size = 1 + payload.count + 2
+        let crc = crc16([id] + payload)
+        return [som, UInt8(size & 0xFF), UInt8((size >> 8) & 0x03), id] + payload
+            + [UInt8(crc & 0xFF), UInt8(crc >> 8), eom]
+    }
+
+    static func encode(_ id: SppMsgId, payload: [UInt8] = []) -> [UInt8] {
+        encode(id: id.rawValue, payload: payload)
+    }
+}
+
+/// Reassembles frames from the RFCOMM byte stream. Skips garbage and resyncs on the next start byte.
+struct SppStreamParser {
+    private var buffer: [UInt8] = []
+
+    mutating func feed(_ bytes: [UInt8]) -> [SppFrame] {
+        buffer += bytes
+        var frames: [SppFrame] = []
+        while true {
+            guard let start = buffer.firstIndex(of: Spp.som) else { buffer.removeAll(); break }
+            if start > 0 { buffer.removeFirst(start) }
+            guard buffer.count >= 4 else { break }
+            let size = Int(buffer[1]) | (Int(buffer[2] & 0x03) << 8)
+            let total = size + 4
+            if size < 3 { buffer.removeFirst(); continue }
+            guard buffer.count >= total else { break }
+            let id = buffer[3]
+            let payload = Array(buffer[4..<(total - 3)])
+            let crc = UInt16(buffer[total - 3]) | (UInt16(buffer[total - 2]) << 8)
+            if buffer[total - 1] == Spp.eom, crc == Spp.crc16([id] + payload) {
+                frames.append(SppFrame(id: id, payload: payload))
+                buffer.removeFirst(total)
+            } else {
+                buffer.removeFirst()
+            }
+        }
+        return frames
+    }
+}
+
+enum NoiseControlMode: UInt8, CaseIterable, Identifiable {
+    case off = 0, noiseCancelling = 1, ambientSound = 2, adaptive = 3
+    var id: UInt8 { rawValue }
+    var title: String {
+        switch self {
+        case .off: return "Off"
+        case .noiseCancelling: return "Noise cancelling"
+        case .ambientSound: return "Ambient sound"
+        case .adaptive: return "Adaptive"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .off: return "ear"
+        case .noiseCancelling: return "ear.and.waveform"
+        case .ambientSound: return "waveform"
+        case .adaptive: return "sparkles"
+        }
+    }
+}
+
+/// What the Buds report in their status messages (Buds2 Pro layout).
+struct BudsDeviceStatus: Equatable {
+    var leftBattery: Int?
+    var rightBattery: Int?
+    var caseBattery: Int?
+    var isCaseClosed = false
+    var isLeftCharging = false
+    var isRightCharging = false
+    var isCaseCharging = false
+    var noiseControl: NoiseControlMode?
+
+    private static func percent(_ v: UInt8) -> Int? { v <= 100 ? Int(v) : nil }
+
+    /// Merges a status frame into `self`. Returns false for frames that aren't status updates.
+    mutating func apply(_ frame: SppFrame) -> Bool {
+        let p = frame.payload
+        switch SppMsgId(rawValue: frame.id) {
+        case .statusUpdated where p.count >= 7:
+            leftBattery = Self.percent(p[1]); rightBattery = Self.percent(p[2]); caseBattery = Self.percent(p[6])
+            applyPlacement(p[5])
+            if p.count > 7 {
+                isLeftCharging = p[7] & 0x10 != 0
+                isRightCharging = p[7] & 0x04 != 0
+                isCaseCharging = p[7] & 0x01 != 0
+            }
+            return true
+        case .extendedStatusUpdated where p.count >= 8:
+            leftBattery = Self.percent(p[2]); rightBattery = Self.percent(p[3]); caseBattery = Self.percent(p[7])
+            applyPlacement(p[6])
+            if p.count > 12 { noiseControl = NoiseControlMode(rawValue: p[12]) }
+            return true
+        case .noiseControlsUpdate where p.count >= 1:
+            noiseControl = NoiseControlMode(rawValue: p[0])
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// High nibble is the left bud, low nibble the right. 4 means "in a closed case".
+    private mutating func applyPlacement(_ byte: UInt8) {
+        let l = byte >> 4, r = byte & 0x0F
+        isCaseClosed = l == 4 || r == 4
+    }
+}
