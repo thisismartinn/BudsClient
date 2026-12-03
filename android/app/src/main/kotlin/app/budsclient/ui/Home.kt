@@ -131,7 +131,7 @@ private fun statusLine(s: BudsState) = when {
 @Composable private fun DeviceChip(connected: Boolean, onClick: () -> Unit) {
     Box(Modifier.clickable(onClick = onClick)) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Headphones, "Choose earbuds", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onPrimary)
+            Icon(painterResource(app.budsclient.R.drawable.ic_bud), "Choose earbuds", Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onPrimary)
         }
         if (connected) Box(Modifier.size(11.dp).align(Alignment.TopEnd).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0xFF1FA84F))
             .border(2.dp, MaterialTheme.colorScheme.background, CircleShape))
