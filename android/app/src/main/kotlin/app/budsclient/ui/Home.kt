@@ -33,7 +33,7 @@ private fun drawableFor(ctx: android.content.Context, model: Model?, side: Strin
 }
 
 @Composable
-fun HomeScreen(state: BudsState, onNoiseControl: (NoiseControlMode) -> Unit, onOpenNoise: () -> Unit, onAddDevice: () -> Unit) {
+fun HomeScreen(state: BudsState, onNoiseControl: (NoiseControlMode) -> Unit, onOpenNoise: () -> Unit, onChangeDevice: () -> Unit, onAddDevice: () -> Unit) {
     val ctx = LocalContext.current
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding(),
@@ -41,7 +41,7 @@ fun HomeScreen(state: BudsState, onNoiseControl: (NoiseControlMode) -> Unit, onO
     ) {
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            DeviceChip(connected = state.link == Link.Connected)
+            DeviceChip(connected = state.link == Link.Connected, onClick = onChangeDevice)
             Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onAddDevice),
                 contentAlignment = Alignment.Center) { Text("+", fontSize = 22.sp) }
         }
@@ -74,8 +74,8 @@ private fun statusLine(s: BudsState) = when {
     else -> "Not connected"
 }
 
-@Composable private fun DeviceChip(connected: Boolean) {
-    Box {
+@Composable private fun DeviceChip(connected: Boolean, onClick: () -> Unit) {
+    Box(Modifier.clickable(onClick = onClick)) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
             Text("🎧", fontSize = 16.sp)
         }

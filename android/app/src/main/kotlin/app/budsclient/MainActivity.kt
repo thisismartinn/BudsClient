@@ -38,6 +38,9 @@ class MainActivity : ComponentActivity() {
         // Collected with lifecycle awareness: no recomposition work while the app is in the background.
         val state by BudsRepository.state.collectAsStateWithLifecycle()
         val nav = rememberNavController()
+        val paired by BudsRepository.paired.collectAsStateWithLifecycle()
+        val needsSetup by BudsRepository.needsSetup.collectAsStateWithLifecycle()
+        LaunchedEffect(needsSetup) { if (needsSetup) nav.navigate("setup") { launchSingleTop = true } }
         val needed = remember {
             buildList {
                 if (Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
@@ -46,6 +49,7 @@ class MainActivity : ComponentActivity() {
         }
         val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
             if (Build.VERSION.SDK_INT < 31 || r[Manifest.permission.BLUETOOTH_CONNECT] == true) BudsService.start(this)
+            else BudsRepository.onLink(Link.Idle, message = "Allow “Nearby devices” in app settings to connect")
         }
         LaunchedEffect(Unit) {
             val missing = needed.filter { ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED }
@@ -53,8 +57,12 @@ class MainActivity : ComponentActivity() {
         }
         NavHost(nav, startDestination = "home") {
             composable("home") {
-                HomeScreen(state, BudsRepository::setNoiseControl, onOpenNoise = { nav.navigate("noise") },
+                HomeScreen(state, BudsRepository::setNoiseControl, onOpenNoise = { nav.navigate("noise") }, onChangeDevice = { nav.navigate("setup") },
                     onAddDevice = { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
+            }
+            composable("setup") {
+                SetupScreen(paired, onPick = { addr, model -> BudsService.select(this@MainActivity, addr, model); nav.popBackStack("home", false) },
+                    onBack = { nav.popBackStack() }, onOpenSettings = { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
             }
             composable("noise") { NoiseControlScreen(state, BudsRepository::setNoiseControl) { nav.popBackStack() } }
         }

@@ -11,6 +11,15 @@ object BudsRepository {
     private val _state = MutableStateFlow(BudsState())
     val state: StateFlow<BudsState> = _state
 
+    /** Bluetooth devices already paired with the phone, offered in the setup screen. */
+    data class Paired(val name: String, val address: String, val guess: Model?)
+    private val _paired = MutableStateFlow<List<Paired>>(emptyList())
+    val paired: StateFlow<List<Paired>> = _paired
+    private val _needsSetup = MutableStateFlow(false)
+    /** True when no earbuds could be recognised automatically and the user has to pick them. */
+    val needsSetup: StateFlow<Boolean> = _needsSetup
+    fun setPaired(list: List<Paired>, needsSetup: Boolean) { _paired.value = list; _needsSetup.value = needsSetup }
+
     /** Set by the active connection; messages are queued and written off the main thread. */
     @Volatile var sender: ((SppMessage) -> Unit)? = null
     private var managerInfoSent = false

@@ -8,7 +8,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
-import app.budsclient.protocol.DeviceSpecs
+import android.bluetooth.BluetoothDevice
+import app.budsclient.protocol.*
 import kotlinx.coroutines.*
 
 /** Keeps the earbud connection alive in the background. Foreground-typed so Android doesn't kill it. */
@@ -30,25 +31,55 @@ class BudsService : Service() {
             .setOngoing(true).build()
         ServiceCompat.startForeground(this, 1, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
 
+        val address = intent?.getStringExtra(EXTRA_ADDRESS)
+        val model = intent?.getStringExtra(EXTRA_MODEL)
+        if (address != null && model != null) {            // the user picked a device in the setup screen
+            getSharedPreferences("buds", MODE_PRIVATE).edit().putString("address", address).putString("model", model).apply()
+            job?.cancel(); job = null
+        }
         if (job?.isActive != true) job = scope.launch { connectToPairedBuds() }
         return START_STICKY
+    }
+
+    /** Name first (works for default names), then Bluetooth service UUIDs (works for renamed Buds2 and newer). */
+    private fun guessSpec(d: BluetoothDevice): DeviceSpec? {
+        DeviceSpecs.all.sortedByDescending { it.baseName.length }.firstOrNull { d.name?.contains(it.baseName, ignoreCase = true) == true }?.let { return it }
+        val uuids = d.uuids?.map { it.uuid } ?: return null
+        if (Uuids.SppNew !in uuids) return null
+        val handsfree = java.util.UUID.fromString("0000111e-0000-1000-8000-00805f9b34fb")
+        val leAudio = java.util.UUID.fromString("0000184e-0000-1000-8000-00805f9b34fb")
+        return DeviceSpecs.byModel(if (handsfree in uuids && leAudio in uuids) Model.Buds2Pro else Model.Buds2)
     }
 
     private suspend fun connectToPairedBuds() {
         val adapter = getSystemService(BluetoothManager::class.java).adapter
         if (adapter == null || !adapter.isEnabled) { BudsRepository.onLink(Link.Idle, message = "Turn Bluetooth on"); return }
-        // Longest base name first, so "Buds2 Pro" is not mistaken for "Buds2".
-        val found = adapter.bondedDevices.firstNotNullOfOrNull { d ->
-            DeviceSpecs.all.sortedByDescending { it.baseName.length }.firstOrNull { d.name?.contains(it.baseName) == true }?.let { d to it }
+        val bonded = adapter.bondedDevices.toList()
+        BudsRepository.setPaired(bonded.map { BudsRepository.Paired(it.name ?: it.address, it.address, guessSpec(it)?.model) }, needsSetup = false)
+
+        val prefs = getSharedPreferences("buds", MODE_PRIVATE)
+        val saved = prefs.getString("address", null)?.let { a -> bonded.firstOrNull { it.address == a } }
+        val savedSpec = prefs.getString("model", null)?.let { m -> runCatching { Model.valueOf(m) }.getOrNull() }?.let { DeviceSpecs.byModel(it) }
+        val target = if (saved != null && savedSpec != null) saved to savedSpec
+        else bonded.firstNotNullOfOrNull { d -> guessSpec(d)?.let { d to it } }
+
+        if (target == null) {
+            val msg = if (bonded.isEmpty()) "Pair your Galaxy Buds in Android settings first" else "Choose your earbuds"
+            BudsRepository.setPaired(BudsRepository.paired.value, needsSetup = bonded.isNotEmpty())
+            BudsRepository.onLink(Link.Idle, message = msg); return
         }
-        if (found == null) { BudsRepository.onLink(Link.Idle, message = "Pair your Galaxy Buds in Android settings first"); return }
-        BudsConnection(adapter, found.first, found.second).run()
+        prefs.edit().putString("address", target.first.address).putString("model", target.second.model.name).apply()
+        BudsConnection(adapter, target.first, target.second).run()
     }
 
     override fun onDestroy() { scope.cancel(); BudsRepository.onLink(Link.Idle); super.onDestroy() }
 
     companion object {
         private const val CHANNEL = "connection"
+        private const val EXTRA_ADDRESS = "address"
+        private const val EXTRA_MODEL = "model"
         fun start(ctx: Context) = ctx.startForegroundService(Intent(ctx, BudsService::class.java))
+        fun select(ctx: Context, address: String, model: Model) = ctx.startForegroundService(
+            Intent(ctx, BudsService::class.java).putExtra(EXTRA_ADDRESS, address).putExtra(EXTRA_MODEL, model.name))
     }
 }
