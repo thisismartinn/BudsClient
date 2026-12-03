@@ -1,6 +1,13 @@
 package app.budsclient.ui
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,7 +46,7 @@ private fun drawableFor(ctx: android.content.Context, model: Model?, side: Strin
 }
 
 @Composable
-fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoiseControl: (NoiseControlMode) -> Unit, onOpen: (String) -> Unit, onChangeDevice: () -> Unit, onAddDevice: () -> Unit) {
+fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoiseControl: (NoiseControlMode) -> Unit, onOpen: (String) -> Unit, onChangeDevice: () -> Unit, onAddDevice: () -> Unit, onReconnect: () -> Unit) {
     val ctx = LocalContext.current
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding(),
@@ -51,7 +58,10 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
             Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onAddDevice),
                 contentAlignment = Alignment.Center) { Text("+", fontSize = 22.sp) }
         }
-        Row(Modifier.fillMaxWidth().height(170.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
+        val connected = state.link == Link.Connected
+        // Disconnected: the illustration fades back and everything that needs the earbuds is hidden.
+        val budsAlpha by animateFloatAsState(if (connected) 1f else 0.3f, tween(400), label = "buds")
+        Row(Modifier.fillMaxWidth().height(170.dp).alpha(budsAlpha), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
             for (side in listOf("l", "r")) {
                 val id = drawableFor(ctx, state.model, side)
                 if (id != 0) Image(painterResource(id), null, Modifier.weight(1f, fill = false).height(150.dp), contentScale = ContentScale.Fit)
@@ -60,23 +70,34 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
         Text(state.deviceName.ifEmpty { "Galaxy Buds" }, Modifier.fillMaxWidth().padding(top = 8.dp), fontSize = 24.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center)
         Text(statusLine(state), Modifier.fillMaxWidth(), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (lastCrash.isNotEmpty()) DiagPanel("The app crashed last time. Please send this:\n$lastCrash")
-        if (diagnostics.isNotEmpty() && (state.link != Link.Connected || diagnostics.startsWith("Ignored")))
-            DiagPanel(diagnostics)
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
-            Battery("L", state.batteryL); Battery("Case", state.batteryCase); Battery("R", state.batteryR)
+        AnimatedVisibility(!connected, enter = fadeIn(tween(300)), exit = fadeOut(tween(200))) {
+            Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onReconnect, Modifier.widthIn(min = 200.dp).height(48.dp), enabled = state.link != Link.Connecting) {
+                    Text(if (state.link == Link.Connecting) "Connecting…" else "Reconnect")
+                }
+                TextButton(onChangeDevice) { Text("Choose other earbuds") }
+            }
         }
-        NoiseCard(state.noiseControl, enabled = state.link == Link.Connected, onSelect = onNoiseControl, onOpen = { onOpen("noise") })
-        val eq = eqOf(state)
-        val e = state.ext
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile(Icons.Rounded.GraphicEq, "Equalizer", eq?.let { (on, p) -> if (on) EqPreset.entries.first { it.id == p }.label else "Off" } ?: "–", Modifier.weight(1f)) { onOpen("eq") }
-            Tile(Icons.Rounded.TouchApp, "Touch controls", e?.let { if (it.touchpadLock) "Blocked" else "${it.touchpadOptionL.label} · ${it.touchpadOptionR.label}" } ?: "–", Modifier.weight(1f)) { onOpen("touch") }
+        AnimatedVisibility(connected, enter = fadeIn(tween(400)) + expandVertically(tween(400)), exit = fadeOut(tween(250)) + shrinkVertically(tween(300))) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (diagnostics.startsWith("Ignored")) DiagPanel(diagnostics)
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
+                    Battery("L", state.batteryL); Battery("Case", state.batteryCase); Battery("R", state.batteryR)
+                }
+                NoiseCard(state.noiseControl, enabled = true, onSelect = onNoiseControl, onOpen = { onOpen("noise") })
+                val eq = eqOf(state)
+                val e = state.ext
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Tile(Icons.Rounded.GraphicEq, "Equalizer", eq?.let { (on, p) -> if (on) (if (p == CUSTOM) "Custom" else EqPreset.entries.first { it.id == p }.label) else "Off" } ?: "–", Modifier.weight(1f)) { onOpen("eq") }
+                    Tile(Icons.Rounded.TouchApp, "Touch controls", e?.let { if (it.touchpadLock) "Blocked" else "${it.touchpadOptionL.label} · ${it.touchpadOptionR.label}" } ?: "–", Modifier.weight(1f)) { onOpen("touch") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Tile(Icons.Rounded.MyLocation, "Find my earbuds", if (state.finding) "Beeping…" else "Make them beep", Modifier.weight(1f)) { onOpen("find") }
+                    Tile(Icons.Rounded.Tune, "Advanced", "Calls, connection", Modifier.weight(1f)) { onOpen("advanced") }
+                }
+                Tile(Icons.Outlined.Info, "About earbuds", "Firmware, fit test, reset", Modifier.fillMaxWidth()) { onOpen("system") }
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile(Icons.Rounded.MyLocation, "Find my earbuds", if (state.finding) "Beeping…" else "Make them beep", Modifier.weight(1f)) { onOpen("find") }
-            Tile(Icons.Rounded.Tune, "Advanced", "Calls, connection", Modifier.weight(1f)) { onOpen("advanced") }
-        }
-        Tile(Icons.Outlined.Info, "About earbuds", "Firmware, fit test, reset", Modifier.fillMaxWidth()) { onOpen("system") }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -85,7 +106,7 @@ private fun statusLine(s: BudsState) = when {
     s.message != null -> s.message
     s.link == Link.Connected -> "Connected"
     s.link == Link.Connecting -> "Connecting…"
-    else -> "Not connected"
+    else -> "Disconnected"
 }
 
 @Composable private fun DeviceChip(connected: Boolean, onClick: () -> Unit) {

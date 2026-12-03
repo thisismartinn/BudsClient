@@ -70,7 +70,23 @@ class BudsService : Service() {
         BudsConnection(adapter, target.first, target.second).run()
     }
 
-    override fun onDestroy() { scope.cancel(); BudsRepository.onLink(Link.Idle); super.onDestroy() }
+    // Retry the moment the earbuds connect to the phone again (e.g. taken out of the case) instead of waiting for the backoff.
+    private val aclReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            val d = if (android.os.Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                else @Suppress("DEPRECATION") i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+            val saved = getSharedPreferences("buds", MODE_PRIVATE).getString("address", null)
+            if (d?.address == saved && BudsRepository.state.value.link != Link.Connected) BudsRepository.wake.trySend(Unit)
+        }
+    }
+    private var receiverRegistered = false
+
+    override fun onCreate() {
+        super.onCreate()
+        runCatching { registerReceiver(aclReceiver, android.content.IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED)); receiverRegistered = true }
+    }
+
+    override fun onDestroy() { if (receiverRegistered) runCatching { unregisterReceiver(aclReceiver) }; scope.cancel(); BudsRepository.onLink(Link.Idle); super.onDestroy() }
 
     companion object {
         private const val CHANNEL = "connection"

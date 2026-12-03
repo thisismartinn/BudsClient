@@ -150,6 +150,15 @@ object BudsRepository {
 
     private fun info(f: (DeviceInfo) -> DeviceInfo) = _state.update { it.copy(info = f(it.info)) }
 
+    /** Signals the connection loop to retry now (Reconnect tapped, or the earbuds' Bluetooth link came up). */
+    val wake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+    fun reconnectNow() {
+        if (_state.value.link == Link.Idle) _state.update { it.copy(link = Link.Connecting, message = null) }
+        wake.trySend(Unit)
+    }
+    /** Connection attempts go to the message log instead of the home screen. */
+    fun log(line: String) = _log.update { (listOf("${timeFmt.format(java.util.Date())}  $line") + it).take(60) }
+
     private val _log = MutableStateFlow<List<String>>(emptyList())
     /** Last received messages (id + payload), shown in About ▸ Message log to debug what the earbuds report. */
     val messageLog: StateFlow<List<String>> = _log

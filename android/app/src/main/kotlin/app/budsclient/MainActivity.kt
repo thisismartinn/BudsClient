@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
         ) {
             composable("home") {
                 HomeScreen(state, diagnostics, lastCrash, BudsRepository::setNoiseControl, onOpen = { nav.navigate(it) }, onChangeDevice = { nav.navigate("setup") },
-                    onAddDevice = { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
+                    onAddDevice = { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }, onReconnect = { BudsRepository.reconnectNow(); BudsService.start(this@MainActivity) })
             }
             composable("setup") {
                 SetupScreen(paired, onPick = { addr, model -> BudsService.select(this@MainActivity, addr, model); nav.popBackStack("home", false) },

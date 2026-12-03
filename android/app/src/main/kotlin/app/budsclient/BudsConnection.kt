@@ -11,33 +11,47 @@ import kotlinx.coroutines.flow.first
 import java.io.IOException
 
 /**
- * One RFCOMM session with automatic reconnect (exponential backoff, capped). All blocking I/O
+ * One RFCOMM session. Reconnects only when the user taps Reconnect or the earbuds connect to the phone. All blocking I/O
  * runs on Dispatchers.IO; the UI only ever sees [BudsRepository.state].
  */
 @SuppressLint("MissingPermission") // BLUETOOTH_CONNECT is checked by the caller before starting the service
 class BudsConnection(private val adapter: BluetoothAdapter, private val device: BluetoothDevice, private val spec: DeviceSpec) {
 
+    /**
+     * No background retries: wait until the user taps Reconnect or the earbuds connect to the phone on their own
+     * (Bluetooth ACL link up, e.g. taken out of the case).
+     */
+    /** Returns true if the user asked (Reconnect), false if the earbuds' own Bluetooth link came up. */
+    private suspend fun waitForWake(): Boolean {
+        BudsRepository.wake.receive()
+        while (BudsRepository.wake.tryReceive().isSuccess) Unit // drop duplicate wake-ups
+        return BudsRepository.state.value.link == Link.Connecting
+    }
+
     suspend fun run() = coroutineScope {
-        var backoff = 1_000L
+        var byUser = true      // first attempt (app opened) and Reconnect taps show progress and errors
+        var autoTries = 0      // after the earbuds reconnect on their own, RFCOMM may need a moment: retry briefly
         while (isActive) {
             if (BudsRepository.altMode.value) { altSession(); continue }
-            BudsRepository.onLink(Link.Connecting, message = null)
+            if (byUser) BudsRepository.onLink(Link.Connecting, message = null)
             val socket = connect()
             if (BudsRepository.altMode.value) { runCatching { socket?.close() }; continue }
             if (socket == null) {
-                BudsRepository.onLink(Link.Idle, message = "Can't reach ${device.name ?: spec.baseName}. $HINT")
-                delay(backoff); backoff = (backoff * 2).coerceAtMost(30_000L); continue
+                if (!byUser && autoTries < 3) { autoTries++; delay(2_000); continue }
+                BudsRepository.onLink(Link.Idle, message = if (byUser) "Can't reach the earbuds. Take them out of the case, or $HINT" else null)
+                byUser = waitForWake(); autoTries = 0; continue
             }
-            backoff = 1_000L
+            autoTries = 0
             BudsRepository.onLink(Link.Connected, device.name ?: spec.baseName, spec)
             try { session(socket) }
             catch (e: CancellationException) { throw e }
-            catch (e: Exception) { BudsRepository.setDiagnostics("Session ended: ${e.javaClass.simpleName}: ${e.message}") }
+            catch (e: Exception) { BudsRepository.log("Session ended: ${e.javaClass.simpleName}: ${e.message}") }
             finally { runCatching { socket.close() } }
             BudsRepository.sender = null
             if (BudsRepository.altMode.value) continue // left on purpose for the rename channel
-            BudsRepository.onLink(Link.Idle, message = "Connection lost. Reconnecting…")
-            delay(1_000)
+            // Usually the earbuds went back in the case: show Disconnected and wait (no background retries).
+            BudsRepository.onLink(Link.Idle, message = null)
+            byUser = waitForWake()
         }
     }
 
@@ -58,14 +72,14 @@ class BudsConnection(private val adapter: BluetoothAdapter, private val device: 
             try {
                 s = device.createRfcommSocketToServiceRecord(uuid)
                 s.connect()
-                BudsRepository.setDiagnostics(log.append("$tag: connected").toString())
+                BudsRepository.log(log.append("$tag: connected").toString())
                 return@withContext s
             } catch (e: Exception) {
                 log.append("$tag: ${e.javaClass.simpleName}: ${e.message}\n")
                 runCatching { s?.close() }
             }
         }
-        BudsRepository.setDiagnostics(log.toString())
+        BudsRepository.log(log.toString().trim())
         null
     }
 
