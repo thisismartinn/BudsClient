@@ -55,8 +55,13 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             DeviceChip(connected = state.link == Link.Connected, onClick = onChangeDevice)
-            Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onAddDevice),
-                contentAlignment = Alignment.Center) { Text("+", fontSize = 22.sp) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (state.link == Link.Connected && state.supports(app.budsclient.protocol.Feature.Rename))
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer).clickable { onOpen("rename") },
+                        contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Edit, "Rename earbuds", Modifier.size(20.dp)) }
+                Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onAddDevice),
+                    contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, "Pair new earbuds", Modifier.size(22.dp)) }
+            }
         }
         val connected = state.link == Link.Connected
         // Disconnected: the illustration fades back and everything that needs the earbuds is hidden.
@@ -93,15 +98,15 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
                 NoiseCard(state.noiseControl, enabled = true, onSelect = onNoiseControl, onOpen = { onOpen("noise") })
                 val eq = eqOf(state)
                 val e = state.ext
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Tile(Icons.Rounded.GraphicEq, "Equalizer", eq?.let { (on, p) -> if (on) (if (p == CUSTOM) "Custom" else EqPreset.entries.first { it.id == p }.label) else "Off" } ?: "–", Modifier.weight(1f)) { onOpen("eq") }
-                    Tile(Icons.Rounded.TouchApp, "Touch controls", e?.let { if (it.touchpadLock) "Blocked" else "${it.touchpadOptionL.label} · ${it.touchpadOptionR.label}" } ?: "–", Modifier.weight(1f)) { onOpen("touch") }
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Tile(Icons.Rounded.GraphicEq, "Equalizer", eq?.let { (on, p) -> if (on) (if (p == CUSTOM) "Custom" else EqPreset.entries.first { it.id == p }.label) else "Off" } ?: "–", Modifier.weight(1f).fillMaxHeight()) { onOpen("eq") }
+                    Tile(Icons.Rounded.TouchApp, "Touch controls", e?.let { if (it.touchpadLock) "Blocked" else if (it.touchpadOptionL == it.touchpadOptionR) it.touchpadOptionL.label else "L: ${it.touchpadOptionL.label}\nR: ${it.touchpadOptionR.label}" } ?: "–", Modifier.weight(1f).fillMaxHeight()) { onOpen("touch") }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Tile(Icons.Rounded.MyLocation, "Find my earbuds", if (state.finding) "Beeping…" else "Make them beep", Modifier.weight(1f)) { onOpen("find") }
-                    Tile(Icons.Rounded.Tune, "Advanced", "Calls, connection", Modifier.weight(1f)) { onOpen("advanced") }
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Tile(Icons.Rounded.MyLocation, "Find my earbuds", if (state.finding) "Beeping…" else "Make them beep", Modifier.weight(1f).fillMaxHeight()) { onOpen("find") }
+                    Tile(Icons.Rounded.Tune, "Advanced", "Calls, connection", Modifier.weight(1f).fillMaxHeight()) { onOpen("advanced") }
                 }
-                Tile(Icons.Outlined.Info, "About earbuds", "Firmware, fit test, reset", Modifier.fillMaxWidth()) { onOpen("system") }
+                Row(Modifier.height(IntrinsicSize.Min)) { Tile(Icons.Outlined.Info, "About earbuds", "Firmware, rename, fit test, reset", Modifier.fillMaxWidth().fillMaxHeight()) { onOpen("system") } }
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -155,11 +160,11 @@ private fun statusLine(s: BudsState) = when {
 }
 
 @Composable private fun Tile(icon: ImageVector, title: String, subtitle: String, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick).padding(14.dp)) {
+    Column(modifier.heightIn(min = 124.dp).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick).padding(16.dp)) {
         Icon(icon, null, Modifier.size(22.dp))
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.weight(1f).heightIn(min = 16.dp))
         Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-        Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
