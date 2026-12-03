@@ -5,6 +5,11 @@ import os
 import WidgetKit
 
 /// Talks to paired Galaxy Buds over classic Bluetooth RFCOMM, which iOS does not allow.
+///
+/// The connection steps follow the desktop client's native macOS layer (`Bluetooth.mm`):
+/// open the baseband link, run an SDP query, look up the service record, open the RFCOMM
+/// channel synchronously and poll until it's open. That work blocks, so it runs off the main
+/// thread; IOBluetooth delivers its callbacks on the main run loop.
 final class BudsConnection: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDelegate {
     enum State: Equatable {
         case idle, searching, connecting, connected
@@ -23,8 +28,9 @@ final class BudsConnection: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
     ]
 
     private let log = Logger(subsystem: "com.example.budsclient.mac", category: "rfcomm")
-    private var device: IOBluetoothDevice?
-    private var timeout: DispatchWorkItem?
+    private let connectQueue = DispatchQueue(label: "budsclient.connect", qos: .userInitiated)
+    private let lock = NSLock()
+    private var sdpDone = false
     private var channel: IOBluetoothRFCOMMChannel?
     private var parser = SppStreamParser()
     private var sentManagerInfo = false
@@ -38,75 +44,94 @@ final class BudsConnection: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
     // MARK: Connecting
 
     func connect() {
-        guard state != .connecting, state != .connected else { return }
+        guard state != .searching, state != .connecting, state != .connected else { return }
         state = .searching
+        connectQueue.async { self.connectBlocking() }
+    }
+
+    private func fail(_ message: String) {
+        log.error("\(message, privacy: .public)")
+        DispatchQueue.main.async { self.state = .failed(message) }
+    }
+
+    private func connectBlocking() {
         let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
-        guard let buds = paired.first(where: { ($0.name ?? "").lowercased().contains("buds") && $0.isConnected() })
-                ?? paired.first(where: { ($0.name ?? "").lowercased().contains("buds") }) else {
-            state = .failed("No paired Galaxy Buds found. Pair them in System Settings first.")
+        let candidates = paired.filter { ($0.name ?? "").lowercased().contains("buds") }
+        guard let found = candidates.first(where: { $0.isConnected() }) ?? candidates.first,
+              let address = found.addressString,
+              let device = IOBluetoothDevice(addressString: address) else {
+            fail("No paired Galaxy Buds found. Pair them in System Settings first.")
             return
         }
-        device = buds
-        deviceName = Self.cleanName(buds.name ?? "Galaxy Buds")
-        state = .connecting
-        log.info("Found \(buds.name ?? "?", privacy: .public), connected: \(buds.isConnected())")
+        let name = Self.cleanName(device.name ?? "Galaxy Buds")
+        DispatchQueue.main.async { self.deviceName = name; self.state = .connecting }
+        log.info("Connecting to \(name, privacy: .public), baseband connected: \(device.isConnected())")
 
-        // Use the cached service record if macOS already has one, otherwise look it up.
-        if sppRecord(on: buds) != nil {
-            openChannel(on: buds)
-            return
+        // The RFCOMM and SDP calls need an open baseband connection.
+        if !device.isConnected() {
+            let r = device.openConnection()
+            if r == kIOReturnTimeout { fail("The Buds weren't found nearby. Make sure they're on and in range."); return }
+            if r != kIOReturnSuccess { fail("Couldn't connect to the Buds (error \(r))."); return }
         }
-        let result = buds.performSDPQuery(self)
-        log.info("SDP query started: \(result, privacy: .public)")
-        armTimeout("Timed out looking up the control service. Make sure the Buds are connected to this Mac, and that Buds Client is allowed to use Bluetooth in System Settings > Privacy & Security.")
-    }
 
-    private func sppRecord(on device: IOBluetoothDevice) -> IOBluetoothSDPServiceRecord? {
+        // SDP query with UUIDs silently fails since macOS Ventura, so do the plain query and wait for it.
+        setSdpDone(false)
+        let q = device.performSDPQuery(self)
+        log.info("SDP query started: \(q, privacy: .public)")
+        if q == kIOReturnSuccess {
+            var i = 0
+            while !isSdpDone, i < 15 { Thread.sleep(forTimeInterval: 0.1); i += 1 }
+            if !isSdpDone { log.warning("SDP query timed out, continuing") }
+        }
+
         let uuid = Self.serviceUUID.withUnsafeBytes { IOBluetoothSDPUUID(bytes: $0.baseAddress, length: 16) }
-        return device.getServiceRecord(for: uuid)
-    }
-
-    private func armTimeout(_ message: String) {
-        timeout?.cancel()
-        let item = DispatchWorkItem { [weak self] in
-            guard let self, self.state == .connecting else { return }
-            self.log.error("Timeout: \(message, privacy: .public)")
-            self.state = .failed(message)
-        }
-        timeout = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: item)
-    }
-
-    func disconnect() {
-        if isFinding { setFinding(false) }
-        channel?.close()
-        channel = nil
-        state = .idle
-    }
-
-    @objc func sdpQueryComplete(_ device: IOBluetoothDevice!, status: IOReturn) {
-        log.info("SDP query complete: \(status, privacy: .public)")
-        DispatchQueue.main.async { self.openChannel(on: device) }
-    }
-
-    private func openChannel(on device: IOBluetoothDevice) {
-        guard let record = sppRecord(on: device) else {
-            state = .failed("These Buds don't offer the control service. Is another app connected to them?")
+        guard let record = device.getServiceRecord(for: uuid) else {
+            fail("These Buds don't offer the control service. Is another app connected to them?")
             return
         }
         var channelID: BluetoothRFCOMMChannelID = 0
         guard record.getRFCOMMChannelID(&channelID) == kIOReturnSuccess else {
-            state = .failed("Couldn't find the control channel.")
+            fail("Couldn't find the control channel on the Buds.")
             return
         }
-        log.info("Opening RFCOMM channel \(channelID, privacy: .public)")
-        armTimeout("Timed out opening the control channel. Close other Galaxy Buds apps and try again.")
+        log.info("Service \(record.getServiceName() ?? "?", privacy: .public), RFCOMM channel \(channelID, privacy: .public)")
+
+        // The status returned here is unreliable on macOS even when the channel opens, so poll isOpen instead.
         var opened: IOBluetoothRFCOMMChannel?
-        if device.openRFCOMMChannelAsync(&opened, withChannelID: channelID, delegate: self) == kIOReturnSuccess {
-            channel = opened
-        } else {
-            state = .failed("Couldn't open the control channel.")
+        let status = device.openRFCOMMChannelSync(&opened, withChannelID: channelID, delegate: self)
+        log.info("openRFCOMMChannelSync returned \(status, privacy: .public), channel: \(opened != nil)")
+        guard let ch = opened else { fail("Couldn't open the control channel (error \(status))."); return }
+        var i = 0
+        while !ch.isOpen(), i < 15 { Thread.sleep(forTimeInterval: 0.1); i += 1 }
+        guard ch.isOpen() else {
+            ch.setDelegate(nil); ch.close()
+            fail("The control channel didn't open. Close other Galaxy Buds apps and try again.")
+            return
         }
+
+        lock.lock(); channel = ch; lock.unlock()
+        log.info("RFCOMM channel open")
+        DispatchQueue.main.async {
+            self.parser = SppStreamParser()
+            self.sentManagerInfo = false
+            self.state = .connected
+        }
+    }
+
+    private var isSdpDone: Bool { lock.lock(); defer { lock.unlock() }; return sdpDone }
+    private func setSdpDone(_ v: Bool) { lock.lock(); sdpDone = v; lock.unlock() }
+
+    @objc func sdpQueryComplete(_ device: IOBluetoothDevice!, status: IOReturn) {
+        log.info("SDP query complete: \(status, privacy: .public)")
+        setSdpDone(true)
+    }
+
+    func disconnect() {
+        if isFinding { setFinding(false) }
+        lock.lock(); let ch = channel; channel = nil; lock.unlock()
+        ch?.setDelegate(nil)
+        ch?.close()
+        state = .idle
     }
 
     // MARK: Sending
@@ -157,28 +182,21 @@ final class BudsConnection: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
 
     @discardableResult
     private func send(_ bytes: [UInt8]) -> Bool {
-        guard let channel, state == .connected else { return false }
-        var data = bytes
-        return data.withUnsafeMutableBytes {
-            channel.writeSync($0.baseAddress, length: UInt16($0.count)) == kIOReturnSuccess
+        lock.lock(); let ch = channel; lock.unlock()
+        guard let ch, state == .connected, ch.isOpen() else { return false }
+        // Each write may carry at most one MTU, and chunks must not interleave.
+        let mtu = max(Int(ch.getMTU()), 1)
+        var offset = 0
+        while offset < bytes.count {
+            var chunk = Array(bytes[offset..<min(offset + mtu, bytes.count)])
+            let r = chunk.withUnsafeMutableBytes { ch.writeSync($0.baseAddress, length: UInt16($0.count)) }
+            if r != kIOReturnSuccess { log.error("writeSync failed: \(r, privacy: .public)"); return false }
+            offset += chunk.count
         }
+        return true
     }
 
     // MARK: IOBluetoothRFCOMMChannelDelegate
-
-    func rfcommChannelOpenComplete(_ rfcommChannel: IOBluetoothRFCOMMChannel!, status error: IOReturn) {
-        log.info("RFCOMM open complete: \(error, privacy: .public)")
-        DispatchQueue.main.async {
-            self.timeout?.cancel()
-            if error == kIOReturnSuccess {
-                self.parser = SppStreamParser()
-                self.sentManagerInfo = false
-                self.state = .connected
-            } else {
-                self.state = .failed("Couldn't connect to the Buds (error \(error)).")
-            }
-        }
-    }
 
     func rfcommChannelData(_ rfcommChannel: IOBluetoothRFCOMMChannel!, data dataPointer: UnsafeMutableRawPointer!, length dataLength: Int) {
         let bytes = Array(UnsafeRawBufferPointer(start: dataPointer, count: dataLength))
@@ -186,8 +204,9 @@ final class BudsConnection: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
     }
 
     func rfcommChannelClosed(_ rfcommChannel: IOBluetoothRFCOMMChannel!) {
+        log.info("RFCOMM channel closed")
+        lock.lock(); channel = nil; lock.unlock()
         DispatchQueue.main.async {
-            self.channel = nil
             self.isFinding = false
             self.state = .idle
         }
