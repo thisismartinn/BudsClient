@@ -46,7 +46,7 @@ def path(fill, geom, evenodd=False):
     return f'    <path android:fillColor="{fill}"{fr}\n        android:pathData="{d(geom)}" />\n'
 
 fg = HEAD.format(note="Coloured foreground: white bud on the #FF9E00 background layer.")
-fg += path("#FFFFFF", tip)
+fg += path("#ECE6DE", tip)  # tip a step darker than the body, so it reads as sitting behind it
 fg += path("#FF9E00", tip_line)
 fg += path("#FFFFFF", body)
 fg += path("#E8C08A", window)
