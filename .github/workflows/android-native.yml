@@ -45,8 +45,10 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
             export BUDS_KEYSTORE="$RUNNER_TEMP/release.jks"
             echo "SIGNED_WITH=the release key" >> "$GITHUB_ENV"
+            echo "APK_NAME=BudsConnect" >> "$GITHUB_ENV"
           else
             echo "SIGNED_WITH=the debug key, for testing only" >> "$GITHUB_ENV"
+            echo "APK_NAME=BudsClient-android" >> "$GITHUB_ENV"
           fi
           gradle --no-daemon :app:assembleRelease
 
@@ -58,8 +60,8 @@ jobs:
           short="${GITHUB_SHA::7}"
           tag="android-native-${GITHUB_RUN_NUMBER}-${short}"
           apk="android/app/build/outputs/apk/release/app-release.apk"
-          cp "$apk" "BudsClient-android-${short}.apk"
-          gh release create "$tag" "BudsClient-android-${short}.apk" \
+          cp "$apk" "${APK_NAME}-${short}.apk"
+          gh release create "$tag" "${APK_NAME}-${short}.apk" \
             --draft --target "$GITHUB_SHA" \
             --title "Android native build ${GITHUB_RUN_NUMBER} (${short})" \
             --notes "Automated build of ${GITHUB_SHA} from ${GITHUB_REF_NAME}. Signed with ${SIGNED_WITH}."

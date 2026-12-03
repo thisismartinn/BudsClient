@@ -13,6 +13,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        manifestPlaceholders["appLabel"] = "Galaxy Buds"
         resourceConfigurations += "en"   // keep the APK small until translations are ported
     }
     // Release key comes from the environment (CI secrets); without it the build falls back to the debug key.
@@ -31,6 +32,7 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
+            manifestPlaceholders["appLabel"] = if (releaseKeystore != null) "BudsConnect" else "Galaxy Buds"
         }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
