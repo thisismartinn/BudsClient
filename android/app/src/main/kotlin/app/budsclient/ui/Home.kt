@@ -66,13 +66,13 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
         val connected = state.link == Link.Connected
         // Disconnected: the illustration fades back and everything that needs the earbuds is hidden.
         val budsAlpha by animateFloatAsState(if (connected) 1f else 0.3f, tween(400), label = "buds")
-        Row(Modifier.fillMaxWidth().padding(vertical = 24.dp).height(150.dp).alpha(budsAlpha), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(170.dp).alpha(budsAlpha), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
             for (side in listOf("l", "r")) {
                 val id = drawableFor(ctx, state.model, side)
                 if (id != 0) Image(painterResource(id), null, Modifier.weight(1f, fill = false).height(150.dp), contentScale = ContentScale.Fit)
             }
         }
-        Text(state.deviceName.ifEmpty { "Galaxy Buds" }, Modifier.fillMaxWidth(), fontSize = 24.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center)
+        Text(state.deviceName.ifEmpty { "Galaxy Buds" }, Modifier.fillMaxWidth().padding(top = 8.dp), fontSize = 24.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center)
         Text(statusLine(state), Modifier.fillMaxWidth(), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (lastCrash.isNotEmpty()) DiagPanel("The app crashed last time. Please send this:\n$lastCrash")
         AnimatedVisibility(!connected, enter = fadeIn(tween(300)), exit = fadeOut(tween(200))) {
@@ -86,7 +86,7 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
         AnimatedVisibility(connected, enter = fadeIn(tween(400)) + expandVertically(tween(400)), exit = fadeOut(tween(250)) + shrinkVertically(tween(300))) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (diagnostics.startsWith("Ignored")) DiagPanel(diagnostics)
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
                     Battery("L", state.batteryL); Battery("Case", state.batteryCase); Battery("R", state.batteryR)
                 }
                 NoiseCard(state.noiseControl, enabled = true, onSelect = onNoiseControl, onOpen = { onOpen("noise") })
