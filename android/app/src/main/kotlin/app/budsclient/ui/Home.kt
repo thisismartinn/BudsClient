@@ -49,7 +49,7 @@ private fun drawableFor(ctx: android.content.Context, model: Model?, side: Strin
 fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoiseControl: (NoiseControlMode) -> Unit, onOpen: (String) -> Unit, onChangeDevice: () -> Unit, onAddDevice: () -> Unit, onReconnect: () -> Unit) {
     val ctx = LocalContext.current
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding(),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Spacer(Modifier.height(16.dp))

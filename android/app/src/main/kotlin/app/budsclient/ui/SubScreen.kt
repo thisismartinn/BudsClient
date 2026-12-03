@@ -1,5 +1,6 @@
 package app.budsclient.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -19,7 +20,7 @@ import androidx.compose.ui.unit.sp
 /** Header pattern from the layout: back arrow above a light, left-aligned title. */
 @Composable
 fun SubScreen(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(16.dp))
         Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", Modifier.offset(x = (-4).dp).clip(CircleShape).clickable(onClick = onBack).padding(4.dp).size(26.dp))
         Spacer(Modifier.height(14.dp))
