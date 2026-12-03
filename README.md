@@ -2,14 +2,9 @@
 
 A native Android app for Samsung Galaxy Buds. It's small, starts instantly and shows everything your earbuds can do, without the Samsung Wearable app.
 
-<p>
-  <img src="docs/screenshots/home.jpg" width="200" alt="Home screen">
-  <img src="docs/screenshots/disconnected.jpg" width="200" alt="Disconnected state">
-  <img src="docs/screenshots/advanced.jpg" width="200" alt="Advanced settings">
-  <img src="docs/screenshots/picker.jpg" width="200" alt="Choose your earbuds">
-</p>
+<p align="center"><img src="docs/screenshots/home.jpg" width="280" alt="BudsConnect home screen"></p>
 
-Download the latest APK from [Releases](../../releases).
+Download the latest APK from [Releases](https://github.com/thisismartinn/BudsConnect/releases).
 
 ## Features
 
