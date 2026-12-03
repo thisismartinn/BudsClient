@@ -48,7 +48,9 @@ class BudsConnection(private val adapter: BluetoothAdapter, private val device: 
             catch (e: Exception) { BudsRepository.log("Session ended: ${e.javaClass.simpleName}: ${e.message}") }
             finally { runCatching { socket.close() } }
             BudsRepository.sender = null
+            Firmware.onDisconnected()
             if (BudsRepository.altMode.value) continue // left on purpose for the rename channel
+            if (BudsRepository.restartPending) { BudsRepository.restartPending = false; delay(100); byUser = true; continue }
             // Usually the earbuds went back in the case: show Disconnected and wait (no background retries).
             BudsRepository.onLink(Link.Idle, message = null)
             byUser = waitForWake()
@@ -113,6 +115,8 @@ class BudsConnection(private val adapter: BluetoothAdapter, private val device: 
         if (alternative) BudsRepository.altSender = sender else BudsRepository.sender = sender
         // Switching channel (entering/leaving rename) ends this session by closing the socket, which unblocks read().
         val watcher = launch { BudsRepository.altMode.first { it != alternative }; runCatching { socket.close() } }
+        val restartAt = BudsRepository.restart.value
+        val restarter = launch { BudsRepository.restart.first { it != restartAt }; runCatching { socket.close() } }
         val writer = launch(Dispatchers.IO) { for (bytes in outbox) { socket.outputStream.write(bytes); socket.outputStream.flush() } }
         try {
             withContext(Dispatchers.IO) {
@@ -125,7 +129,7 @@ class BudsConnection(private val adapter: BluetoothAdapter, private val device: 
                     for (m in parser.feed(buf, n)) if (alternative) BudsRepository.onAltMessage(m) else BudsRepository.onMessage(m, spec)
                 }
             }
-        } finally { outbox.close(); writer.cancel(); watcher.cancel() }
+        } finally { outbox.close(); writer.cancel(); watcher.cancel(); restarter.cancel() }
     }
 
     private companion object {

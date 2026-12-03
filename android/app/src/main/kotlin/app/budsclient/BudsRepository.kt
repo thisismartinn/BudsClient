@@ -164,7 +164,13 @@ object BudsRepository {
     val messageLog: StateFlow<List<String>> = _log
     private val timeFmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT)
 
+    /** Firmware transfer asks for a fresh link after it resets (like the original's Cancel → reconnect). */
+    @Volatile var restartPending = false
+    val restart = MutableStateFlow(0)
+    fun restartLink() { restartPending = true; restart.update { it + 1 } }
+
     fun onMessage(msg: SppMessage, spec: DeviceSpec) {
+        Firmware.onMessage(msg)
         val hex = msg.payload.take(24).joinToString(" ") { "%02X".format(it) } + if (msg.payload.size > 24) " …" else ""
         _log.update { (listOf("${timeFmt.format(java.util.Date())}  ${msg.id}  $hex") + it).take(60) }
         try {

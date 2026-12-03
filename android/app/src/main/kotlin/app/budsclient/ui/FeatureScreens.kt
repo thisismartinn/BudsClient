@@ -466,6 +466,7 @@ fun SystemScreen(state: BudsState, onChangeDevice: () -> Unit, onOpen: (String) 
 
         SectionLabel("Connection")
         SettingsCard {
+            if (state.supports(Feature.FirmwareUpdates)) ChevronRow("Firmware", "Update or downgrade", on) { onOpen("firmware") }
             if (state.supports(Feature.Rename)) ChevronRow("Rename", "Change the name shown in Bluetooth settings", on) { onOpen("rename") }
             ChevronRow("Change earbuds", "Pick another paired device") { onChangeDevice() }
             if (state.supports(Feature.PairingMode))
