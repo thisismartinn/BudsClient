@@ -2,8 +2,10 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout concept: four phone-sized screens side by side (swipe sideways on mobile); a dark, OLED-first Material 3 look: black ground, charcoal tonal cards, one white "selected" state. */
-:root{--bg:#050506;--surf:#161618;--surf2:#1f1f22;--line:#2b2b2f;--fg:#f4f4f5;--mute:#8d8d94;--on:#f4f4f5;--on-fg:#0b0b0c;--ok:#34c759;--hint:#6b6bff;
---display:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--body:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color-scheme:dark}
+:root{--bg:#e8e8ec;--phone:#f6f6f8;--surf:#ffffff;--surf2:#ebebef;--line:#dcdce2;--fg:#111113;--mute:#6c6c75;--on:#111113;--on-fg:#f7f7f8;--chip:#111113;--chip-fg:#f7f7f8;--glow:rgba(0,0,0,.14);--ok:#1fa84f;--hint:#6b6bff;
+--display:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--body:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#050506;--phone:#000;--surf:#161618;--surf2:#1f1f22;--line:#2b2b2f;--fg:#f4f4f5;--mute:#8d8d94;--on:#f4f4f5;--on-fg:#0b0b0c;--chip:#e9e9ea;--chip-fg:#111;--glow:rgba(255,255,255,.06);--ok:#34c759;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#050506;--phone:#000;--surf:#161618;--surf2:#1f1f22;--line:#2b2b2f;--fg:#f4f4f5;--mute:#8d8d94;--on:#f4f4f5;--on-fg:#0b0b0c;--chip:#e9e9ea;--chip-fg:#111;--glow:rgba(255,255,255,.06);--ok:#34c759;color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font:14px/1.45 var(--body);padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 h1{font:400 clamp(34px,6vw,52px)/1.05 var(--display);margin:0 0 8px;text-wrap:balance}
@@ -11,18 +13,18 @@ h1{font:400 clamp(34px,6vw,52px)/1.05 var(--display);margin:0 0 8px;text-wrap:ba
 .rail{display:flex;gap:28px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 18px;margin-inline:-2px}
 .col{flex:0 0 auto;scroll-snap-align:start;width:320px;min-width:0}
 .cap{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:0 0 10px}
-.phone{width:320px;height:660px;border:1px solid var(--line);border-radius:34px;background:#000;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.phone{width:320px;height:660px;border:1px solid var(--line);border-radius:34px;background:var(--phone);overflow:hidden;position:relative;display:flex;flex-direction:column}
 .status{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);padding:12px 22px 0}
 .scroll{flex:1;overflow:hidden;padding:10px 14px 0}
 .top{display:flex;flex-direction:column;align-items:flex-start;gap:14px;margin:8px 4px 16px;text-align:left}
 .title{font:300 30px/1.1 var(--display);letter-spacing:-.01em;text-align:left}
 .back{width:34px;height:34px;border-radius:50%;background:var(--surf);display:grid;place-items:center;color:var(--fg)}
 .chips{display:flex;justify-content:space-between;align-items:center;margin:0 4px 6px}
-.chip{width:34px;height:34px;border-radius:50%;background:#e9e9ea;position:relative;display:grid;place-items:center;color:#111;font-size:15px}
-.chip i{position:absolute;top:-1px;right:-1px;width:9px;height:9px;border-radius:50%;background:var(--ok);border:2px solid #000}
+.chip{width:34px;height:34px;border-radius:50%;background:var(--chip);position:relative;display:grid;place-items:center;color:var(--chip-fg);font-size:15px}
+.chip i{position:absolute;top:-1px;right:-1px;width:9px;height:9px;border-radius:50%;background:var(--ok);border:2px solid var(--phone)}
 .plus{width:34px;height:34px;border-radius:50%;background:var(--surf);display:grid;place-items:center;font-size:20px}
 .hero{display:flex;justify-content:center;align-items:flex-end;height:150px;gap:2px;margin-top:2px;position:relative}
-.hero img{height:130px;width:auto;max-width:44%;filter:drop-shadow(0 14px 18px rgba(255,255,255,.06))}
+.hero img{height:130px;width:auto;max-width:44%;filter:drop-shadow(0 14px 18px var(--glow))}
 .hero img+img{margin-left:-4px}
 .name{font:300 24px/1.1 var(--display);text-align:center;margin:12px 0 10px}
 .batt{display:flex;justify-content:center;gap:12px;margin-bottom:14px}

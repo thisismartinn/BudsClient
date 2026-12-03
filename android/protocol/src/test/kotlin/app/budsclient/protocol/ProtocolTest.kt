@@ -58,3 +58,25 @@ class ProtocolTest {
         assertEquals(listOf<Byte>(1, 2), first.map { it.payload[0] })
     }
 }
+
+class MessagesTest {
+    private val spec = DeviceSpecs.byModel(Model.Buds2Pro)!!
+
+    @Test fun statusUpdate() {
+        // rev 1, L 80, R 75, coupled, main L, L wearing / R in case, case 60, charging flags: case
+        val msg = SppMessage(MsgId.STATUS_UPDATED, payload = byteArrayOf(1, 80, 75, 1, 1, 0x13, 60, 1))
+        val s = StatusUpdate.decode(msg, spec)
+        assertEquals(80, s.batteryL); assertEquals(75, s.batteryR); assertEquals(60, s.batteryCase)
+        assertEquals(Placement.Wearing, s.placementL); assertEquals(Placement.Case, s.placementR)
+        assertTrue(s.chargingCase); assertFalse(s.chargingL)
+    }
+
+    @Test fun shortStatusPayloadIsRejectedNotCrashed() {
+        assertFailsWith<InvalidPacketException> { StatusUpdate.decode(SppMessage(MsgId.STATUS_UPDATED, payload = byteArrayOf(1, 2)), spec) }
+    }
+
+    @Test fun noiseControl() {
+        assertEquals(NoiseControlMode.AmbientSound, NoiseControlUpdate.decode(SppMessage(MsgId.NOISE_CONTROLS_UPDATE, payload = byteArrayOf(2))).mode)
+        assertContentEquals(byteArrayOf(1), Requests.setNoiseControl(NoiseControlMode.NoiseReduction).payload)
+    }
+}

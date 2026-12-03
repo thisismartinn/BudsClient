@@ -1,0 +1,71 @@
+package app.budsclient.protocol
+
+enum class Placement(val id: Int) {
+    Disconnected(0), Wearing(1), Idle(2), Case(3), ClosedCase(4), Charging(100);
+    companion object { fun from(v: Int) = entries.firstOrNull { it.id == v } ?: Disconnected }
+}
+
+enum class NoiseControlMode(val id: Int) {
+    Off(0), NoiseReduction(1), AmbientSound(2), Adaptive(3);
+    companion object { fun from(v: Int) = entries.firstOrNull { it.id == v } ?: Off }
+}
+
+/** Basic status (MsgId.STATUS_UPDATED). Port of StatusUpdateDecoder. Throws [InvalidPacketException] on short payloads. */
+data class StatusUpdate(
+    val revision: Int,
+    val batteryL: Int,
+    val batteryR: Int,
+    val batteryCase: Int,
+    val isCoupled: Boolean,
+    val placementL: Placement,
+    val placementR: Placement,
+    val chargingL: Boolean,
+    val chargingR: Boolean,
+    val chargingCase: Boolean,
+) {
+    companion object {
+        fun decode(msg: SppMessage, spec: DeviceSpec): StatusUpdate {
+            val p = msg.payload.map { it.toInt() and 0xFF }
+            fun need(n: Int) { if (p.size < n) throw InvalidPacketException(InvalidPacketException.Code.OutOfRange, "status payload too short") }
+            need(6)
+            var l: Placement; var r: Placement
+            var caseBat = 0; var revision = 0
+            if (spec.model == Model.Buds) {
+                // Legacy wear state: 0 none, 1 right, 16 left, 17 both
+                val wear = p[5]
+                l = if (wear == 16 || wear == 17) Placement.Wearing else Placement.Idle
+                r = if (wear == 1 || wear == 17) Placement.Wearing else Placement.Idle
+            } else {
+                need(7)
+                revision = p[0]
+                l = Placement.from((p[5] and 0xF0) shr 4)
+                r = Placement.from(p[5] and 0x0F)
+                caseBat = p[6]
+            }
+            var cl = false; var cr = false; var cc = false
+            if (spec.supports(Feature.ChargingState)) {
+                need(8)
+                cl = p[7] and 16 != 0; cr = p[7] and 4 != 0; cc = p[7] and 1 != 0
+                if (cl) l = Placement.Charging
+                if (cr) r = Placement.Charging
+            }
+            return StatusUpdate(revision, p[1], p[2], caseBat, p[3] != 0, l, r, cl, cr, cc)
+        }
+    }
+}
+
+data class NoiseControlUpdate(val mode: NoiseControlMode) {
+    companion object {
+        fun decode(msg: SppMessage): NoiseControlUpdate {
+            if (msg.payload.isEmpty()) throw InvalidPacketException(InvalidPacketException.Code.OutOfRange, "empty payload")
+            return NoiseControlUpdate(NoiseControlMode.from(msg.payload[0].toInt() and 0xFF))
+        }
+    }
+}
+
+/** Outgoing requests. Each returns a ready-to-encode [SppMessage]. */
+object Requests {
+    fun setNoiseControl(mode: NoiseControlMode) = SppMessage(MsgId.NOISE_CONTROLS, MsgType.Request, byteArrayOf(mode.id.toByte()))
+    fun findMyEarbudsStart() = SppMessage(MsgId.FIND_MY_EARBUDS_START)
+    fun findMyEarbudsStop() = SppMessage(MsgId.FIND_MY_EARBUDS_STOP)
+}
