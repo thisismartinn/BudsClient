@@ -1,6 +1,10 @@
-## BudsConnect 1.1.0
+## BudsConnect 1.1.1
 
-### What's new
+### Fixes
+- Voltage and temperature now sit right beside each earbud when you hold them, and the earbuds no longer shrink.
+- Voltage is hidden when the earbuds report 0 V instead of showing a wrong value.
+
+### New in 1.1.0
 - **Usage history:** a battery chart for the last 24 hours, 7 days or 30 days, with charging periods and an average-use estimate. Open it from About earbuds. It's saved on your phone for 30 days and can be turned off.
 - **Voltage and temperature:** press and hold the earbuds on the home screen to see each earbud's voltage and temperature.
 - **Self test:** explains that the proximity check needs the earbuds out of the case and uncovered.

@@ -6,8 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -80,27 +79,27 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
             while (true) { app.budsclient.BudsRepository.requestLive(); kotlinx.coroutines.delay(2000) }
         }
         val live by app.budsclient.BudsRepository.live.collectAsState()
-        val budsScale by animateFloatAsState(if (held) 0.85f else 1f, tween(200), label = "hold")
+        val liveAlpha by animateFloatAsState(if (held) 1f else 0f, tween(if (held) 150 else 200), label = "hold")
+        var budsWidth by remember { mutableIntStateOf(0) }
+        val density = androidx.compose.ui.platform.LocalDensity.current
         Box(Modifier.fillMaxWidth().height(170.dp).alpha(budsAlpha).pointerInput(connected) {
             if (connected) detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false })
         }) {
-            Row(Modifier.fillMaxSize().graphicsLayer { scaleX = budsScale; scaleY = budsScale; transformOrigin = TransformOrigin(0.5f, 1f) },
-                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
-                for (side in listOf("l", "r")) {
-                    val id = drawableFor(ctx, state.model, side)
-                    if (id != 0) Image(painterResource(id), null, Modifier.weight(1f, fill = false).height(150.dp), contentScale = ContentScale.Fit)
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
+                Row(Modifier.onSizeChanged { budsWidth = it.width }, verticalAlignment = Alignment.Bottom) {
+                    for (side in listOf("l", "r")) {
+                        val id = drawableFor(ctx, state.model, side)
+                        if (id != 0) Image(painterResource(id), null, Modifier.height(150.dp), contentScale = ContentScale.Fit)
+                    }
                 }
             }
-            val d = live
-            for ((align, volts, temp) in listOf(
-                Triple(Alignment.CenterStart, d?.leftAdcVCell, d?.leftThermistor),
-                Triple(Alignment.CenterEnd, d?.rightAdcVCell, d?.rightThermistor),
-            )) {
-                androidx.compose.animation.AnimatedVisibility(held, Modifier.align(align).padding(top = 40.dp), enter = fadeIn(tween(150)), exit = fadeOut(tween(200))) {
-                    Column(horizontalAlignment = if (align == Alignment.CenterStart) Alignment.End else Alignment.Start) {
-                        Text(volts?.let { "%.2f V".format(it) } ?: "–", fontSize = 15.sp)
-                        Text(temp?.let { "%.1f °C".format(it) } ?: "–", fontSize = 15.sp)
-                    }
+            // Readings sit right beside each earbud: a gap the width of the earbuds keeps them clear of the image.
+            if (liveAlpha > 0f) {
+                val d = live
+                Row(Modifier.fillMaxSize().padding(top = 20.dp).alpha(liveAlpha), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    LiveReading(d?.leftAdcVCell, d?.leftThermistor, Alignment.End)
+                    Spacer(Modifier.width(with(density) { budsWidth.toDp() } + 16.dp))
+                    LiveReading(d?.rightAdcVCell, d?.rightThermistor, Alignment.Start)
                 }
             }
         }
@@ -183,6 +182,14 @@ private fun statusLine(s: BudsState) = when {
         }
         if (connected) Box(Modifier.size(11.dp).align(Alignment.TopEnd).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0xFF1FA84F))
             .border(2.dp, MaterialTheme.colorScheme.background, CircleShape))
+    }
+}
+
+@Composable private fun LiveReading(volts: Double?, temp: Double?, align: Alignment.Horizontal) {
+    Column(Modifier.width(64.dp), horizontalAlignment = align) {
+        // Some earbuds report 0 V; leave it out rather than show a wrong number.
+        volts?.takeIf { it > 0 }?.let { Text("%.2f V".format(it), fontSize = 15.sp) }
+        Text(temp?.takeIf { it > 0 }?.let { "%.1f °C".format(it) } ?: "–", fontSize = 15.sp)
     }
 }
 
