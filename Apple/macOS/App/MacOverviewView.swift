@@ -7,7 +7,7 @@ struct MacOverviewView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                BudsArtwork(deviceName: connection.deviceName, height: 96).padding(.top, 24)
+                BudsArtwork(deviceName: connection.deviceName, colorId: connection.status.colorId, height: 96).padding(.top, 24)
                 Text(connection.deviceName).font(.largeTitle.bold()).padding(.top, 12)
                 ConnectionSubtitle(connection: connection).font(.subheadline).foregroundStyle(.secondary).padding(.top, 2)
 

@@ -31,6 +31,19 @@ struct SoundPage: View {
                         }
                         .pickerStyle(.radioGroup)
                     }
+                    if let level = connection.status.ambientVolume, let high = connection.status.noiseReductionHigh {
+                        Section("Levels") {
+                            Picker("Ambient sound", selection: Binding(
+                                get: { level }, set: { connection.setAmbientVolume($0) })) {
+                                ForEach(0...connection.maximumAmbientVolume, id: \.self) { Text("Level \($0 + 1)").tag($0) }
+                            }
+                            Picker("Noise cancelling", selection: Binding(
+                                get: { high }, set: { connection.setNoiseReductionHigh($0) })) {
+                                Text("Low").tag(false)
+                                Text("High").tag(true)
+                            }
+                        }
+                    }
                     if connection.status.isEqualizerKnown {
                         Section("Equalizer") {
                             Picker("Preset", selection: Binding(
@@ -65,6 +78,14 @@ struct FindPage: View {
                     Text("Rings your Buds so you can find them. Take them out of your ears first, it's loud.")
                         .multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 340)
                     if connection.isFinding {
+                        HStack(spacing: 20) {
+                            Toggle("Mute left", isOn: Binding(
+                                get: { connection.status.leftMuted },
+                                set: { connection.setMute(left: $0, right: connection.status.rightMuted) }))
+                            Toggle("Mute right", isOn: Binding(
+                                get: { connection.status.rightMuted },
+                                set: { connection.setMute(left: connection.status.leftMuted, right: $0) }))
+                        }
                         Button("Stop ringing") { connection.setFinding(false) }
                             .keyboardShortcut(.defaultAction)
                     } else {

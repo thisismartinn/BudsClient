@@ -10,12 +10,17 @@ enum SppMsgId: UInt8 {
     case extendedStatusUpdated = 97
     case managerInfo = 136
     case noiseControlsUpdate = 119
+    case noiseReductionLevel = 131
+    case ambientVolume = 132
     case noiseControls = 120
     case setTouchAndHoldNoiseControls = 121
     case lockTouchpad = 144
     case equalizer = 134
     case findMyEarbudsStart = 160
     case findMyEarbudsStop = 161
+    case muteEarbud = 162
+    case muteStatusUpdated = 163
+    case findMyEarbudsOnWearingStart = 166
 }
 
 struct SppFrame: Equatable {
@@ -172,6 +177,11 @@ struct BudsDeviceStatus: Equatable {
     var equalizer: EqualizerPreset?
     var isEqualizerKnown = false
     var revision = 0
+    var colorId: Int?
+    var ambientVolume: Int?
+    var noiseReductionHigh: Bool?
+    var leftMuted = false
+    var rightMuted = false
     var touch: TouchGestures?
     var cycleLeft: CycleMode?
     var cycleRight: CycleMode?
@@ -196,6 +206,17 @@ struct BudsDeviceStatus: Equatable {
             applyPlacement(p[6])
             if p.count > 12 { noiseControl = NoiseControlMode(rawValue: p[12]) }
             revision = Int(p[0])
+            if p.count > 17 {
+                // Left and right colour ids; coupled buds report the right one, otherwise the main side's.
+                let l = Int(p[14]) | (Int(p[15]) << 8), r = Int(p[16]) | (Int(p[17]) << 8)
+                let coupled = p[4] != 0, mainIsRight = p[5] == 0
+                let id = coupled ? (r != 0 ? r : l) : (mainIsRight ? r : l)
+                colorId = id == 0 ? nil : id
+            }
+            if p.count > 24 {
+                ambientVolume = Int(p[23])
+                noiseReductionHigh = p[24] == 1
+            }
             if p.count > 21 {
                 let b = p[10]
                 touch = TouchGestures(locked: b & 0x80 == 0, single: b & 0x08 != 0, double: b & 0x04 != 0,
@@ -209,6 +230,10 @@ struct BudsDeviceStatus: Equatable {
                 isEqualizerKnown = true
                 equalizer = p[9] == 0 ? nil : EqualizerPreset(rawValue: p[9] - 1)
             }
+            return true
+        case .muteStatusUpdated where p.count >= 2:
+            leftMuted = p[0] != 0
+            rightMuted = p[1] != 0
             return true
         case .noiseControlsUpdate where p.count >= 1:
             noiseControl = NoiseControlMode(rawValue: p[0])

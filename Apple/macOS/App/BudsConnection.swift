@@ -33,12 +33,11 @@ final class BudsConnection: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
     private var sdpDone = false
     private var channel: IOBluetoothRFCOMMChannel?
     private var parser = SppStreamParser()
-    private var sentManagerInfo = false
 
     var snapshot: BudsSnapshot {
         BudsSnapshot(deviceName: deviceName, leftBattery: status.leftBattery, rightBattery: status.rightBattery,
                      caseBattery: status.caseBattery, isCaseClosed: status.isCaseClosed, openCount: nil,
-                     signal: nil, updatedAt: updatedAt ?? Date())
+                     signal: nil, colorId: status.colorId, updatedAt: updatedAt ?? Date())
     }
 
     // MARK: Connecting
@@ -177,7 +176,35 @@ final class BudsConnection: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
     }
 
     func setFinding(_ on: Bool) {
-        if send(Spp.encode(on ? .findMyEarbudsStart : .findMyEarbudsStop)) { isFinding = on }
+        // From status revision 4 on, Buds2 Pro can ring while worn; the app uses that variant when it exists.
+        let start: SppMsgId = status.revision >= 4 ? .findMyEarbudsOnWearingStart : .findMyEarbudsStart
+        if send(Spp.encode(on ? start : .findMyEarbudsStop)) {
+            isFinding = on
+            if on { status.leftMuted = false; status.rightMuted = false }
+        }
+    }
+
+    func setMute(left: Bool, right: Bool) {
+        let previous = (status.leftMuted, status.rightMuted)
+        status.leftMuted = left; status.rightMuted = right
+        if !send(Spp.encode(.muteEarbud, payload: [left ? 1 : 0, right ? 1 : 0])) {
+            (status.leftMuted, status.rightMuted) = previous
+        }
+    }
+
+    /// Buds2 Pro supports ambient volume levels 0...2.
+    let maximumAmbientVolume = 2
+
+    func setAmbientVolume(_ level: Int) {
+        let previous = status.ambientVolume
+        status.ambientVolume = level
+        if !send(Spp.encode(.ambientVolume, payload: [UInt8(level)])) { status.ambientVolume = previous }
+    }
+
+    func setNoiseReductionHigh(_ high: Bool) {
+        let previous = status.noiseReductionHigh
+        status.noiseReductionHigh = high
+        if !send(Spp.encode(.noiseReductionLevel, payload: [high ? 1 : 0])) { status.noiseReductionHigh = previous }
     }
 
     @discardableResult
@@ -216,10 +243,11 @@ final class BudsConnection: NSObject, ObservableObject, IOBluetoothRFCOMMChannel
         var changed = false
         for frame in parser.feed(bytes) {
             if status.apply(frame) { changed = true }
-            // The official app answers the first status with its manager info; the Buds expect it.
-            if !sentManagerInfo, frame.id == SppMsgId.statusUpdated.rawValue || frame.id == SppMsgId.extendedStatusUpdated.rawValue {
-                sentManagerInfo = true
-                send(Spp.encode(.managerInfo, payload: [1, 2, 34]))
+            // Like the official app (and the Android port): answer every extended status with MANAGER_INFO.
+            // Without it the Buds stop reporting changes made on the Buds themselves, such as the case lid
+            // or a noise control change by touch.
+            if frame.id == SppMsgId.extendedStatusUpdated.rawValue {
+                send(Spp.encode(.managerInfo, payload: [1, 1, 34]))   // [1, Samsung client, SDK]
             }
         }
         guard changed else { return }

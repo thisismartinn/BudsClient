@@ -79,7 +79,7 @@ targets:
   BudsClientTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [Tests, Shared/SppProtocol.swift]
+    sources: [Tests, Shared/SppProtocol.swift, Shared/DeviceColors.swift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.budsclient.tests

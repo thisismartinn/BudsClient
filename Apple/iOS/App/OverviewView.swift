@@ -7,7 +7,7 @@ struct OverviewView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    BudsArtwork(deviceName: status.deviceName).padding(.top, 8)
+                    BudsArtwork(deviceName: status.deviceName, colorId: status.snapshot?.colorId).padding(.top, 8)
 
                     Text(status.deviceName)
                         .font(.largeTitle.bold()).multilineTextAlignment(.center)

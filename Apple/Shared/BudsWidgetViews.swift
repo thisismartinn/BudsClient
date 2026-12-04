@@ -68,7 +68,7 @@ struct BudsWidgetView: View {
     private func medium(_ s: BudsSnapshot) -> some View {
         HStack(spacing: 14) {
             VStack(spacing: 6) {
-                BudsArtwork(deviceName: s.deviceName, height: 60)
+                BudsArtwork(deviceName: s.deviceName, colorId: s.colorId, height: 60)
                 Text(shortName(s)).font(.footnote.weight(.semibold)).lineLimit(1)
                 updated(s)
             }

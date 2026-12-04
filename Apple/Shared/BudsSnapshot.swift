@@ -10,11 +10,12 @@ struct BudsSnapshot: Codable, Equatable {
     var isCaseClosed: Bool
     var openCount: Int?
     var signal: Int?
+    var colorId: Int?
     var updatedAt: Date
 
     static let placeholder = BudsSnapshot(
         deviceName: "Galaxy Buds2 Pro", leftBattery: 100, rightBattery: 100, caseBattery: 64,
-        isCaseClosed: false, openCount: 14, signal: -58, updatedAt: Date())
+        isCaseClosed: false, openCount: 14, signal: -58, colorId: nil, updatedAt: Date())
 }
 
 /// Stores the snapshot in a shared Keychain access group. This works with a free Personal Team,

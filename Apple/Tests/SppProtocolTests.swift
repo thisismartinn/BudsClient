@@ -76,4 +76,21 @@ final class SppProtocolTests: XCTestCase {
         XCTAssertEqual(s.touch?.payload(includeCalls: true), [1, 1, 0, 0, 1, 0, 0])
         XCTAssertEqual(TouchGestures(locked: true).payload(includeCalls: false), [0, 1, 1, 1, 1])
     }
+
+    func testColorLevelsAndMute() {
+        var payload = [UInt8](repeating: 0, count: 30)
+        payload[4] = 1                       // coupled: use the right colour
+        payload[14] = 0x46; payload[15] = 0x01   // left 326 (Buds2 Pro grey)
+        payload[16] = 0x47; payload[17] = 0x01   // right 327 (Buds2 Pro white)
+        payload[23] = 2; payload[24] = 1
+        var s = BudsDeviceStatus()
+        XCTAssertTrue(s.apply(SppFrame(id: 97, payload: payload)))
+        XCTAssertEqual(s.colorId, 327)
+        XCTAssertEqual(BudsColors.names[327], "Buds2ProWhite")
+        XCTAssertEqual(s.ambientVolume, 2)
+        XCTAssertEqual(s.noiseReductionHigh, true)
+        XCTAssertTrue(s.apply(SppFrame(id: 163, payload: [1, 0])))
+        XCTAssertTrue(s.leftMuted)
+        XCTAssertFalse(s.rightMuted)
+    }
 }

@@ -41,6 +41,7 @@ final class BudsStatus: ObservableObject {
             isCaseClosed: b.isCaseClosed,
             openCount: Int(b.openCount),
             signal: r.signal,
+            colorId: snapshot?.colorId,
             updatedAt: r.seen)
         lastDeviceName = snap.deviceName
         let old = snapshot
