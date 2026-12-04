@@ -60,7 +60,7 @@ cd android
 gradle :protocol:test :app:assembleRelease
 ```
 
-The `Android native build` workflow runs the tests, builds the APK and publishes it as a draft release with the notes in `android/RELEASE_NOTES.md`. When the signing secrets are set (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`), the APK is signed with the release key and named BudsConnect. Otherwise it's signed with the debug key for testing.
+The `Android native build` workflow runs the tests, builds the APK and publishes it as a draft release with the notes in `android/RELEASE_NOTES.md`. When the signing secrets are set, the APK is signed with the release key and named BudsConnect. Otherwise it's signed with the debug key for testing.
 
 ## Credits
 
