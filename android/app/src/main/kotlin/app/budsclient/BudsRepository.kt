@@ -158,8 +158,21 @@ object BudsRepository {
         altSender?.invoke(Rename.renameMessage(name, System.currentTimeMillis() / 1000))
     }
 
-    fun onLink(link: Link, name: String = "", spec: DeviceSpec? = null, message: String? = null) {
-        if (link != Link.Connected) managerInfoSent = false
+    /** Address of the connected earbuds, used to keep battery history per device. */
+    @Volatile var address: String? = null
+        private set
+
+    private val _live = MutableStateFlow<DebugGetAllData?>(null)
+    /** Voltage and temperature, only fetched while the earbuds image is held on the home screen. */
+    val live: StateFlow<DebugGetAllData?> = _live
+    fun requestLive() = request(MsgId.DEBUG_GET_ALL_DATA)
+
+    fun onLink(link: Link, name: String = "", spec: DeviceSpec? = null, message: String? = null, address: String? = null) {
+        if (link != Link.Connected) {
+            managerInfoSent = false
+            if (_state.value.link == Link.Connected) History.gap(this.address)
+            _live.value = null
+        } else this.address = address
         _state.update {
             if (link == Link.Idle || link == Link.Connecting && spec == null) it.copy(link = link, message = message, finding = false, fitTestRunning = false)
             else BudsState(link = link, model = spec?.model, spec = spec, deviceName = displayName(name), message = message)
@@ -199,7 +212,9 @@ object BudsRepository {
                 MsgId.STATUS_UPDATED -> StatusUpdate.decode(msg, spec).let { s ->
                     _state.update { it.copy(batteryL = s.batteryL, batteryR = s.batteryR, batteryCase = s.batteryCase.takeIf { c -> c > 0 } ?: it.batteryCase,
                         placementL = s.placementL, placementR = s.placementR, chargingCase = s.chargingCase) }
+                    History.record(address, _state.value)
                 }
+                MsgId.DEBUG_GET_ALL_DATA -> _live.value = DebugGetAllData.decode(msg, spec)
                 MsgId.EXTENDED_STATUS_UPDATED -> {
                     val e = ExtendedStatusFull.decode(msg, spec)
                     val nc = when {
@@ -211,6 +226,7 @@ object BudsRepository {
                     _state.update { it.copy(ext = e, batteryL = e.batteryL, batteryR = e.batteryR,
                         batteryCase = e.batteryCase.takeIf { c -> c > 0 } ?: it.batteryCase,
                         placementL = e.placementL, placementR = e.placementR, chargingCase = e.isCaseCharging, noiseControl = nc) }
+                    History.record(address, _state.value)
                     // Like the original: answer every extended status (sent on case open/close, wearing changes…) with
                     // MANAGER_INFO. Without it the earbuds stop reporting changes made on the earbuds themselves.
                     send(ManagerInfo.message(Build.VERSION.SDK_INT))

@@ -443,6 +443,9 @@ fun SystemScreen(state: BudsState, onChangeDevice: () -> Unit, onOpen: (String) 
             i.buildInfo?.takeIf { it.isNotBlank() }?.let { ValueRow("Build", it) }
         }
 
+        Spacer(Modifier.height(18.dp))
+        SettingsCard { ChevronRow("Usage history", "Battery over the last 30 days") { onOpen("history") } }
+
         if (state.supports(Feature.GearFitTest)) {
             SectionLabel("Earbud fit test")
             SettingsCard {

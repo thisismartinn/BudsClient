@@ -44,7 +44,7 @@ class BudsConnection(private val adapter: BluetoothAdapter, private val device: 
             }
             autoTries = 0
             BudsRepository.aclDown = false
-            BudsRepository.onLink(Link.Connected, device.name ?: spec.baseName, spec)
+            BudsRepository.onLink(Link.Connected, device.name ?: spec.baseName, spec, address = device.address)
             val started = System.currentTimeMillis()
             try { session(socket) }
             catch (e: CancellationException) { throw e }

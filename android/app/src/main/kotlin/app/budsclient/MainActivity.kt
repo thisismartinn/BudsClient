@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
             composable("system") { SystemScreen(state, onChangeDevice = { nav.navigate("setup") }, onOpen = { nav.navigate(it) }, onBack = back) }
             composable("rename") { RenameScreen(back) }
             composable("firmware") { FirmwareScreen(state, back) }
+            composable("history") { UsageHistoryScreen(back) }
         }
     }
 }

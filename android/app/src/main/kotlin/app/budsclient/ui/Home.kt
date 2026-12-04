@@ -4,6 +4,10 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -69,10 +73,35 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
         val connected = state.link == Link.Connected
         // Disconnected: the illustration fades back and everything that needs the earbuds is hidden.
         val budsAlpha by animateFloatAsState(if (connected) 1f else 0.3f, tween(400), label = "buds")
-        Row(Modifier.fillMaxWidth().height(170.dp).alpha(budsAlpha), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
-            for (side in listOf("l", "r")) {
-                val id = drawableFor(ctx, state.model, side)
-                if (id != 0) Image(painterResource(id), null, Modifier.weight(1f, fill = false).height(150.dp), contentScale = ContentScale.Fit)
+        // Hold the earbuds to see voltage and temperature; they're fetched only while held.
+        var held by remember { mutableStateOf(false) }
+        LaunchedEffect(held, connected) {
+            if (!held || !connected) { held = false; return@LaunchedEffect }
+            while (true) { app.budsclient.BudsRepository.requestLive(); kotlinx.coroutines.delay(2000) }
+        }
+        val live by app.budsclient.BudsRepository.live.collectAsState()
+        val budsScale by animateFloatAsState(if (held) 0.85f else 1f, tween(200), label = "hold")
+        Box(Modifier.fillMaxWidth().height(170.dp).alpha(budsAlpha).pointerInput(connected) {
+            if (connected) detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false })
+        }) {
+            Row(Modifier.fillMaxSize().graphicsLayer { scaleX = budsScale; scaleY = budsScale; transformOrigin = TransformOrigin(0.5f, 1f) },
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
+                for (side in listOf("l", "r")) {
+                    val id = drawableFor(ctx, state.model, side)
+                    if (id != 0) Image(painterResource(id), null, Modifier.weight(1f, fill = false).height(150.dp), contentScale = ContentScale.Fit)
+                }
+            }
+            val d = live
+            for ((align, volts, temp) in listOf(
+                Triple(Alignment.CenterStart, d?.leftAdcVCell, d?.leftThermistor),
+                Triple(Alignment.CenterEnd, d?.rightAdcVCell, d?.rightThermistor),
+            )) {
+                androidx.compose.animation.AnimatedVisibility(held, Modifier.align(align).padding(top = 40.dp), enter = fadeIn(tween(150)), exit = fadeOut(tween(200))) {
+                    Column(horizontalAlignment = if (align == Alignment.CenterStart) Alignment.End else Alignment.Start) {
+                        Text(volts?.let { "%.2f V".format(it) } ?: "–", fontSize = 15.sp)
+                        Text(temp?.let { "%.1f °C".format(it) } ?: "–", fontSize = 15.sp)
+                    }
+                }
             }
         }
         Text(state.deviceName.ifEmpty { "Galaxy Buds" }, Modifier.fillMaxWidth().padding(top = 8.dp), fontSize = 24.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center)
@@ -89,7 +118,7 @@ fun HomeScreen(state: BudsState, diagnostics: String, lastCrash: String, onNoise
         AnimatedVisibility(connected, enter = fadeIn(tween(400)) + expandVertically(tween(400)), exit = fadeOut(tween(250)) + shrinkVertically(tween(300))) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (diagnostics.startsWith("Ignored")) DiagPanel(diagnostics)
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 48.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
                     Battery("L", state.batteryL, state.placementL == Placement.Charging)
                     state.batteryCase?.takeIf { it > 0 }?.let { Battery("Case", it, state.chargingCase) }
                     Battery("R", state.batteryR, state.placementR == Placement.Charging)

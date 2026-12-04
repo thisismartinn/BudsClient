@@ -1,8 +1,12 @@
-## BudsConnect 1.0.0
+## BudsConnect 1.1.0
 
-The first release of BudsConnect, a native Android app for Samsung Galaxy Buds.
+### What's new
+- **Usage history:** a battery chart for the last 24 hours, 7 days or 30 days, with charging periods and an average-use estimate. Open it from About earbuds. It's saved on your phone for 30 days and can be turned off.
+- **Voltage and temperature:** press and hold the earbuds on the home screen to see each earbud's voltage and temperature.
+- **Self test:** explains that the proximity check needs the earbuds out of the case and uncovered.
+- More space between the battery levels and Noise control.
 
-### Highlights
+### Everything in BudsConnect
 - **Home:** battery for each earbud and the case, with charging indicators, and whether the earbuds are in your ears, out of the case or in the case
 - **Noise control:** noise cancelling, ambient sound and off, plus the noise cancelling level, ambient volume and voice detection
 - **Equalizer:** presets, a 9-band custom EQ, left/right balance and adaptive sound

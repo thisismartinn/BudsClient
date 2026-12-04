@@ -8,6 +8,7 @@ class BudsApp : Application() {
     override fun onCreate() {
         super.onCreate()
         BudsRepository.prefs = getSharedPreferences("buds", MODE_PRIVATE)
+        History.init(this)
         val file = File(filesDir, "last_crash.txt")
         if (file.exists()) {
             BudsRepository.setLastCrash(file.readText().take(1500))
