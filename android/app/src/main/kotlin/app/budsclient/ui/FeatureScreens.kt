@@ -455,12 +455,14 @@ fun SystemScreen(state: BudsState, onChangeDevice: () -> Unit, onOpen: (String) 
 
         SectionLabel("Diagnostics")
         SettingsCard {
-            ChevronRow("Self test", "Checks sensors, battery and versions", on) { R.runSelfTest() }
+            ChevronRow("Self test", "Take both earbuds out of the case and leave them uncovered first", on) { R.runSelfTest() }
             state.selfTest?.let { t ->
                 ValueRow("Result", if (t.allChecks) "All checks passed" else "Some checks failed")
                 if (!t.allChecks) {
                     val failed = selfTestFailures(t)
-                    Text(failed.joinToString(", "), Modifier.padding(bottom = 10.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    Text(failed.joinToString(", "), Modifier.padding(bottom = if (proximityOnly(t)) 4.dp else 10.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.error)
+                    if (proximityOnly(t)) Text("Proximity fails when the earbuds are in the case, in your ears or covered. Take them out, lay them down and test again.",
+                        Modifier.padding(bottom = 10.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -497,6 +499,10 @@ private fun selfTestFailures(t: SelfTest) = buildList {
     if (!(t.rightAdcSoc && t.rightAdcVCell && t.rightAdcCurrent)) add("right battery sensor")
     if (!t.leftHall) add("left hall sensor"); if (!t.rightHall) add("right hall sensor")
 }
+
+/** True when the only failures are proximity checks, which usually means the sensors were covered. */
+private fun proximityOnly(t: SelfTest) = !(t.leftProximity && t.rightProximity) &&
+    selfTestFailures(t).all { it.endsWith("proximity") }
 
 @Composable
 private fun MessageLog() {
